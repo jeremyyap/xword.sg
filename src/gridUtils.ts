@@ -103,3 +103,16 @@ export function getClueStart(
   }
   return { row: -1, col: -1, horizontal };
 }
+
+// The clue number printed in a cell, if any.
+export function getClueNumber(cellInfo: CellData): number | null {
+  if (cellInfo instanceof Object) {
+    return cellInfo.cell === 0 ? null : cellInfo.cell;
+  }
+
+  if (typeof cellInfo === "string") {
+    return null;
+  }
+
+  return cellInfo === 0 ? null : cellInfo;
+}

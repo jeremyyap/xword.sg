@@ -29,3 +29,27 @@ export type CellSelection = {
   col: number;
   horizontal: boolean;
 };
+
+// A puzzle file in ipuz format (https://www.ipuz.org), as published.
+export type IpuzData = {
+  origin: string;
+  version: string;
+  kind: Array<string>;
+  copyright: string;
+  author: string;
+  publisher: string;
+  title: string;
+  intro: string;
+  difficulty: string;
+  empty: string;
+  dimensions: {
+    width: number;
+    height: number;
+  };
+  puzzle: Array<Array<CellData>>;
+  clues: {
+    Across: Array<[number, string]>;
+    Down: Array<[number, string]>;
+  };
+  solution: Array<Array<string>>;
+};

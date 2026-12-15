@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import type { CellData } from "./CrosswordData";
+import { getClueNumber } from "./gridUtils";
 
 type Props = {
   row: number;
@@ -78,18 +79,6 @@ export default function CrosswordCell({
       {getCellDecoration(cellInfo, row, col)}
     </g>
   );
-}
-
-function getClueNumber(cellInfo: CellData): number | null {
-  if (cellInfo instanceof Object) {
-    return cellInfo.cell === 0 ? null : cellInfo.cell;
-  }
-
-  if (typeof cellInfo === "string") {
-    return null;
-  }
-
-  return cellInfo === 0 ? null : cellInfo;
 }
 
 function getCellDecoration(

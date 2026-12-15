@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { IpuzData } from "./useCrosswordData";
+import type { IpuzData } from "./CrosswordData";
 import App from "./App";
 import { format } from "date-fns";
 
@@ -25,13 +25,23 @@ export default function AppContainer() {
   }, []);
 
   useEffect(() => {
-    fetch(`/crosswords/${puzzleTitle}.json`, {
-      method: "GET",
-      mode: "no-cors",
-    })
-      .then((response) => response.json())
-      .then((response) => setIpuzData(response))
-      .catch(() => setPuzzleTitle("latest"));
+    // Cancelled if the date changes before it arrives.
+    const controller = new AbortController();
+    fetch(`/crosswords/${puzzleTitle}.json`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Loading the puzzle failed: ${response.status}`);
+        }
+        return response.json();
+      })
+      .then((data: IpuzData) => setIpuzData(data))
+      .catch(() => {
+        // An unknown date (or a bad link) shows the latest puzzle instead.
+        if (!controller.signal.aborted) {
+          setPuzzleTitle("latest");
+        }
+      });
+    return () => controller.abort();
   }, [puzzleTitle]);
 
   if (ipuzData != null) {

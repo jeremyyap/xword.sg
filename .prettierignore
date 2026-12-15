@@ -1,0 +1,6 @@
+dist
+public/crosswords
+terraform
+lambda_publish_crossword
+package-lock.json
+lambda_saves/package-lock.json

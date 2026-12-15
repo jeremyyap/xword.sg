@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import type { CrosswordData } from "./CrosswordData";
+import type { CrosswordData, IpuzData } from "./CrosswordData";
+import { getClueNumber } from "./gridUtils";
 
 export default function useCrosswordData(data: IpuzData): CrosswordData {
   return useMemo(() => {
@@ -64,51 +65,3 @@ export default function useCrosswordData(data: IpuzData): CrosswordData {
     };
   }, [data]);
 }
-
-function getClueNumber(
-  cellInfo: IpuzData["puzzle"][number][number],
-): number | null {
-  if (cellInfo instanceof Object) {
-    return cellInfo.cell === 0 ? null : cellInfo.cell;
-  }
-
-  if (typeof cellInfo === "string") {
-    return null;
-  }
-
-  return cellInfo === 0 ? null : cellInfo;
-}
-
-export type IpuzData = {
-  origin: string;
-  version: string;
-  kind: Array<string>;
-  copyright: string;
-  author: string;
-  publisher: string;
-  title: string;
-  intro: string;
-  difficulty: string;
-  empty: string;
-  dimensions: {
-    width: number;
-    height: number;
-  };
-  puzzle: Array<
-    Array<
-      | string
-      | number
-      | {
-          cell: number;
-          style: {
-            shapebg: string;
-          };
-        }
-    >
-  >;
-  clues: {
-    Across: Array<[number, string]>;
-    Down: Array<[number, string]>;
-  };
-  solution: Array<Array<string>>;
-};

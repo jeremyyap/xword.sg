@@ -79,7 +79,9 @@ export const handler = async (event) => {
     }
 
     const state = readBody(event);
-    if (state === null) return json(400, { error: "expected { state: string }" });
+    if (state === null) {
+      return json(400, { error: "expected { state: string }" });
+    }
     await db.send(
       new PutItemCommand({
         TableName: TABLE_NAME,
@@ -90,6 +92,8 @@ export const handler = async (event) => {
   } catch (err) {
     console.error("dynamodb error:", err.name, err.message);
     const throttled = err.name === "ProvisionedThroughputExceededException";
-    return json(throttled ? 503 : 500, { error: throttled ? "busy, retry" : "server error" });
+    return json(throttled ? 503 : 500, {
+      error: throttled ? "busy, retry" : "server error",
+    });
   }
 };
