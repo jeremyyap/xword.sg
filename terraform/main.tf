@@ -14,8 +14,8 @@ terraform {
   required_version = ">= 1.10"
 
   backend "s3" {
-    bucket = "terraform.xword.sg"
-    key    = "terraform.tfstate"
+    bucket = "terraform.jeremyy.dev"
+    key    = "xword/terraform.tfstate"
     region = "ap-southeast-1"
     # Lock state with a .tflock object next to it (Terraform 1.10+).
     use_lockfile = true
