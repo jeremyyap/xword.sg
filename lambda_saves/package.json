@@ -1,0 +1,10 @@
+{
+  "name": "xword-saves",
+  "private": true,
+  "type": "module",
+  "description": "GET/POST /api/saves/{date}: a player's progress, behind CloudFront.",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1190.0",
+    "jose": "^6.3.1"
+  }
+}

@@ -1,5 +1,6 @@
 import CrosswordGrid from "./CrosswordGrid";
-import { API_URL, SITE_URL } from "./config";
+import { SITE_URL } from "./config";
+import { fetchSave, prepareSave, sendSave } from "./api";
 import { useState, useCallback, useEffect } from "react";
 import { CellSelection } from "./CrosswordData";
 import {
@@ -70,25 +71,14 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     }
 
     getAccessTokenSilently()
-      .then((accessToken) =>
-        fetch(`${API_URL}/saves/${title}`, {
-          method: "GET",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-        }),
-      )
-      .then((response) => response.json())
-      .then((response) => {
-        const result = response.Items[0];
-        if (result != null) {
-          const state = JSON.parse(result.state.S);
+      .then((accessToken) => fetchSave(accessToken, title))
+      .then((state) => {
+        if (state != null) {
           setInputGrid(state.inputGrid);
         }
-        setIsSyncing(false);
-      });
+      })
+      .catch((error) => console.error(error))
+      .finally(() => setIsSyncing(false));
   }, [title, isAuthenticated, isLoading, getAccessTokenSilently]);
 
   const debouncedInputGrid = useDebounce(inputGrid, 2000);
@@ -100,22 +90,16 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
 
     setIsSyncing(true);
     getAccessTokenSilently()
-      .then((accessToken) =>
-        fetch(`${API_URL}/saves/${title}`, {
-          method: "POST",
-          body: JSON.stringify({
-            state: JSON.stringify({ inputGrid: debouncedInputGrid }),
-          }),
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-        }),
+      .then(async (accessToken) =>
+        sendSave(
+          accessToken,
+          title,
+          await prepareSave({ inputGrid: debouncedInputGrid }),
+        ),
       )
-      .then(() => {
-        setIsSyncing(false);
-        setIsDirty(false);
-      });
+      .then(() => setIsDirty(false))
+      .catch((error) => console.error(error))
+      .finally(() => setIsSyncing(false));
   }, [
     title,
     isAuthenticated,

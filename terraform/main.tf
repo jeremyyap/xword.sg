@@ -38,6 +38,8 @@ variable "domain" {
 }
 
 locals {
+  # Only the Auth0 API identifier now; the API itself is served at /api/* on
+  # the site's own domain.
   api_domain = "api.${var.domain}"
   site_url   = "https://${var.domain}"
 
@@ -193,6 +195,19 @@ resource "aws_cloudfront_distribution" "site" {
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
   }
 
+  origin {
+    domain_name              = trimsuffix(trimprefix(aws_lambda_function_url.saves.function_url, "https://"), "/")
+    origin_id                = "saves"
+    origin_access_control_id = aws_cloudfront_origin_access_control.saves.id
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
   enabled             = true
   is_ipv6_enabled     = true
   default_root_object = "index.html"
@@ -205,6 +220,16 @@ resource "aws_cloudfront_distribution" "site" {
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
     viewer_protocol_policy = "redirect-to-https"
     target_origin_id       = "site"
+  }
+
+  ordered_cache_behavior {
+    path_pattern             = "/api/*"
+    target_origin_id         = "saves"
+    viewer_protocol_policy   = "https-only"
+    allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods           = ["GET", "HEAD"]
+    cache_policy_id          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # CachingDisabled
+    origin_request_policy_id = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AllViewerExceptHostHeader
   }
 
   viewer_certificate {
