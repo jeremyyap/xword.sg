@@ -106,7 +106,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     (button: string) => {
       if (button === "{bksp}") {
         const currentCellValue = inputGrid[selection.row][selection.col];
-        if (currentCellValue === '') {
+        if (currentCellValue === "") {
           handleInput("", getPreviousCell(puzzleGrid, selection));
           setSelection(getPreviousCell(puzzleGrid, selection));
         } else {
@@ -120,7 +120,13 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     [handleInput, selection, inputGrid, puzzleGrid],
   );
 
-  useKeydownListener(handleInput, inputGrid, puzzleGrid, selection, setSelection);
+  useKeydownListener(
+    handleInput,
+    inputGrid,
+    puzzleGrid,
+    selection,
+    setSelection,
+  );
 
   useEffect(() => {
     if (checkGrid(inputGrid, solutionGrid)) {
@@ -136,24 +142,21 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     [],
   );
 
-  const onShare = useCallback(
-    async () => {
-      const url = `${SITE_URL}/?t=${ipuzData.title}`;
-      const shareData = {
-          title: `XWord for ${ipuzData.title}`,
-          text: "Check out this XWord puzzle!",
-          url,
-        }
-      if (navigator.share && navigator.canShare(shareData)) {
-        await navigator.share(shareData);
-      } else {
-        await navigator.clipboard.writeText(url).then(
-          () => alert("Link copied to clipboard")
-        );
-      }
-    },
-    [ipuzData],
-  );
+  const onShare = useCallback(async () => {
+    const url = `${SITE_URL}/?t=${ipuzData.title}`;
+    const shareData = {
+      title: `XWord for ${ipuzData.title}`,
+      text: "Check out this XWord puzzle!",
+      url,
+    };
+    if (navigator.share && navigator.canShare(shareData)) {
+      await navigator.share(shareData);
+    } else {
+      await navigator.clipboard
+        .writeText(url)
+        .then(() => alert("Link copied to clipboard"));
+    }
+  }, [ipuzData]);
 
   return (
     <>
@@ -186,11 +189,25 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
       )}
       {isCompleteModalOpen && (
         <Modal
-          content={<>
-            <p>Congratulations! New puzzles are published at 10AM every day.</p>
-            <p>Join the <a href="https://t.me/xwordsg" target="_blank">xword.sg Telegram channel</a> to receive notifications.</p>
-            <p><a href="#" onClick={onShare}>Share this puzzle</a></p>
-          </>}
+          content={
+            <>
+              <p>
+                Congratulations! New puzzles are published at 10AM every day.
+              </p>
+              <p>
+                Join the{" "}
+                <a href="https://t.me/xwordsg" target="_blank">
+                  xword.sg Telegram channel
+                </a>{" "}
+                to receive notifications.
+              </p>
+              <p>
+                <a href="#" onClick={onShare}>
+                  Share this puzzle
+                </a>
+              </p>
+            </>
+          }
           onHide={() => setIsCompleteModalOpen(false)}
         />
       )}

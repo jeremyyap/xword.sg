@@ -85,7 +85,7 @@ export default function CrosswordGrid({
   ]);
 
   const toggleOrientation = useCallback(() => {
-    setSelection({ row: activeRow, col: activeCol, horizontal: !horizontal})
+    setSelection({ row: activeRow, col: activeCol, horizontal: !horizontal });
   }, [activeCol, activeRow, horizontal, setSelection]);
 
   return (

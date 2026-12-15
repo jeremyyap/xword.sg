@@ -44,7 +44,7 @@ export default function useKeydownListener(
       if (e.code === "Backspace") {
         const currentCellValue = inputGrid[selection.row][selection.col];
 
-        if (currentCellValue === '') {
+        if (currentCellValue === "") {
           handleInput("", getPreviousCell(puzzleGrid, selection));
           setSelection(getPreviousCell(puzzleGrid, selection));
         } else {

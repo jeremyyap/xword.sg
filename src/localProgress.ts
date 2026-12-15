@@ -4,7 +4,11 @@ export type Grid = string[][];
 
 const storageKey = (date: string) => `xword:progress:${date}`;
 
-export function isGrid(value: unknown, height: number, width: number): value is Grid {
+export function isGrid(
+  value: unknown,
+  height: number,
+  width: number,
+): value is Grid {
   return (
     Array.isArray(value) &&
     value.length === height &&
@@ -17,7 +21,11 @@ export function isGrid(value: unknown, height: number, width: number): value is 
   );
 }
 
-export function loadLocal(date: string, height: number, width: number): Grid | null {
+export function loadLocal(
+  date: string,
+  height: number,
+  width: number,
+): Grid | null {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey(date)) ?? "null");
     return isGrid(saved?.inputGrid, height, width) ? saved.inputGrid : null;
@@ -38,4 +46,7 @@ export function saveLocal(date: string, inputGrid: Grid): void {
 }
 
 export const filledCount = (grid: Grid): number =>
-  grid.reduce((count, row) => count + row.filter((cell) => cell !== "").length, 0);
+  grid.reduce(
+    (count, row) => count + row.filter((cell) => cell !== "").length,
+    0,
+  );
