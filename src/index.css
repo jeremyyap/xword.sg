@@ -15,6 +15,8 @@
   --on-red: #ffffff;
   --on-blue: #ffffff;
   --on-yellow: #111111;
+  /* The lines between blocks and cells. */
+  --rule: var(--ink);
   /* Red used for text and marks on white or dark fields. */
   --red-text: var(--red);
   --line: 4px;
@@ -58,6 +60,28 @@
     --line: 3px;
     --grid-line: 2px;
     --board: min(760px, 100vw - 12px, 100dvh - 330px);
+  }
+}
+
+/* Wide screens: the clue lists sit beside the grid. */
+@media (min-width: 1100px) {
+  :root {
+    --clue-column: 270px;
+    --clues: calc(2 * var(--clue-column) + var(--line));
+    --board: min(
+      760px,
+      100vw - 16px - var(--clues) - 3 * var(--line),
+      100dvh - 190px
+    );
+  }
+}
+@media (min-width: 1100px) and (pointer: coarse) {
+  :root {
+    --board: min(
+      760px,
+      100vw - 12px - var(--clues) - 3 * var(--line),
+      100dvh - 330px
+    );
   }
 }
 
@@ -122,8 +146,8 @@ a:focus-visible {
   gap: var(--line);
   width: calc(var(--board) + 2 * var(--line));
   margin: 0 auto;
-  border: var(--line) solid var(--ink);
-  background: var(--ink);
+  border: var(--line) solid var(--rule);
+  background: var(--rule);
 }
 
 .header {
@@ -200,7 +224,7 @@ a:focus-visible {
 
   rect {
     fill: var(--paper);
-    stroke: var(--ink);
+    stroke: var(--rule);
     stroke-width: var(--grid-line);
     vector-effect: non-scaling-stroke;
   }
@@ -262,6 +286,103 @@ a:focus-visible {
   }
 }
 
+@media (min-width: 1100px) {
+  .board {
+    display: grid;
+    grid-template-columns: var(--board) var(--clues);
+    grid-template-rows: auto var(--board) auto;
+    width: calc(var(--board) + var(--clues) + 3 * var(--line));
+  }
+  .header {
+    grid-column: 1 / -1;
+  }
+  .crossword-grid,
+  .clue-bar {
+    grid-column: 1;
+  }
+}
+
+/* The Across and Down lists: a coloured heading block over each column. */
+.clue-lists {
+  display: none;
+
+  @media (min-width: 1100px) {
+    display: grid;
+    grid-column: 2;
+    grid-row: 2 / 4;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--line);
+    min-height: 0;
+  }
+}
+
+.clue-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+
+  h2 {
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: var(--line) solid var(--rule);
+    font-size: 18px;
+  }
+
+  ol {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 6px 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+}
+
+.clue-list-across h2 {
+  background: var(--red);
+  color: var(--on-red);
+}
+
+.clue-list-down h2 {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
+.clue-item {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 16px 7px 12px;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+
+  &:hover {
+    background: var(--canvas);
+  }
+
+  &.filled {
+    color: var(--muted);
+  }
+
+  /* The clue crossing the selected cell: a yellow block on its left. */
+  &.crossing {
+    box-shadow: inset 6px 0 0 var(--yellow);
+  }
+
+  &.active {
+    background: var(--blue);
+    color: var(--on-blue);
+  }
+}
+
+.clue-item-number {
+  flex: 0 0 1.6em;
+  font-weight: 700;
+  text-align: right;
+}
+
 .clue-bar {
   display: flex;
   gap: var(--line);
@@ -309,20 +430,21 @@ a:focus-visible {
   width: min(90vw, 520px);
   margin: 0 auto;
   padding: 72px 32px 32px;
-  border: var(--line) solid var(--ink);
+  border: var(--line) solid var(--rule);
   border-radius: 0;
   color: inherit;
   background:
     linear-gradient(
         to right,
         var(--red) 0 46%,
-        var(--ink) 46% calc(46% + var(--line)),
+        var(--rule) 46% calc(46% + var(--line)),
         var(--yellow) calc(46% + var(--line)) 72%,
-        var(--ink) 72% calc(72% + var(--line)),
+        var(--rule) 72% calc(72% + var(--line)),
         var(--blue) calc(72% + var(--line))
       )
       top / 100% 40px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) 0 40px / 100% var(--line) no-repeat,
+    linear-gradient(var(--rule), var(--rule)) 0 40px / 100% var(--line)
+      no-repeat,
     var(--paper);
   text-align: center;
 
@@ -345,7 +467,7 @@ a:focus-visible {
   right: 0;
   width: 40px;
   height: 40px;
-  border-left: var(--line) solid var(--ink);
+  border-left: var(--line) solid var(--rule);
   background: var(--paper);
   font-size: 28px;
   line-height: 1;
@@ -355,7 +477,7 @@ a:focus-visible {
   display: block;
   margin: 16px auto 0;
   padding: 8px 16px;
-  border: var(--line) solid var(--ink);
+  border: var(--line) solid var(--rule);
   background: var(--yellow);
   color: var(--on-yellow);
   font-weight: 600;
@@ -373,8 +495,8 @@ a:focus-visible {
   gap: var(--line);
   width: 360px;
   max-width: 90vw;
-  border-right: var(--line) solid var(--ink);
-  background: var(--ink);
+  border-right: var(--line) solid var(--rule);
+  background: var(--rule);
   transform: translateX(-105%);
   transition: 0.3s ease-in-out transform;
   text-align: left;
@@ -413,8 +535,8 @@ a:focus-visible {
     display: flex;
     align-items: center;
     justify-content: center;
-    border-left: var(--line) solid var(--ink);
-    border-bottom: var(--line) solid var(--ink);
+    border-left: var(--line) solid var(--rule);
+    border-bottom: var(--line) solid var(--rule);
     background: var(--paper);
   }
 
@@ -425,7 +547,7 @@ a:focus-visible {
     padding: 16px 24px;
 
     img {
-      border: var(--line) solid var(--ink);
+      border: var(--line) solid var(--rule);
     }
     h3 {
       margin: 0;
@@ -461,7 +583,7 @@ a:focus-visible {
 
 /* The archive's date picker. */
 .react-datepicker {
-  border: var(--line) solid var(--ink) !important;
+  border: var(--line) solid var(--rule) !important;
   border-radius: 0 !important;
   background: var(--paper) !important;
   color: inherit !important;
@@ -469,7 +591,7 @@ a:focus-visible {
   font-size: 15px !important;
 
   .react-datepicker__header {
-    border-bottom: var(--line) solid var(--ink);
+    border-bottom: var(--line) solid var(--rule);
     border-radius: 0 !important;
     background: var(--yellow);
   }
@@ -516,7 +638,7 @@ a:focus-visible {
   padding: var(--line) var(--line)
     calc(var(--line) + env(safe-area-inset-bottom));
   border-radius: 0;
-  background: var(--ink);
+  background: var(--rule);
   font-family: inherit;
 
   .hg-row {

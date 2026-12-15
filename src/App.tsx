@@ -1,3 +1,4 @@
+import ClueLists from "./ClueLists";
 import CrosswordGrid from "./CrosswordGrid";
 import { SITE_URL } from "./config";
 import { useState, useCallback, useEffect, useMemo } from "react";
@@ -175,6 +176,12 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
           selection={selection}
           setSelection={setSelection}
           isAutoCheckEnabled={isAutoCheckEnabled}
+        />
+        <ClueLists
+          data={crosswordData}
+          inputGrid={inputGrid}
+          selection={selection}
+          setSelection={setSelection}
         />
       </main>
       <p className="sync-status" aria-live="polite">
