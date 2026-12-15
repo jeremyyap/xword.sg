@@ -29,18 +29,41 @@ export default function Header({
   return (
     <>
       <div className="header">
-        <IconMenu2
-          size={40}
-          className="button"
+        <button
+          type="button"
+          className="plain-button"
+          aria-label="Menu"
+          aria-expanded={isSidebarOpen}
           onClick={toggleIsSidebarOpen}
-          visibility={isSidebarOpen ? "hidden" : "visible"}
-        />
-        <div className="button" onClick={toggleAutoCheck}>
+          style={{ visibility: isSidebarOpen ? "hidden" : "visible" }}
+        >
+          <IconMenu2 size={40} />
+        </button>
+        <button
+          type="button"
+          className="plain-button button"
+          aria-pressed={isAutoCheckEnabled}
+          onClick={toggleAutoCheck}
+        >
           <CheckIcon size={32} />
           <span>Auto-check</span>
-        </div>
-        <IconCalendarEvent size={32} onClick={openDatepicker} />
-        <IconInfoSquare size={32} onClick={openInfo} />
+        </button>
+        <button
+          type="button"
+          className="plain-button"
+          aria-label="Archives"
+          onClick={openDatepicker}
+        >
+          <IconCalendarEvent size={32} />
+        </button>
+        <button
+          type="button"
+          className="plain-button"
+          aria-label="Puzzle info"
+          onClick={openInfo}
+        >
+          <IconInfoSquare size={32} />
+        </button>
       </div>
       <Sidebar
         isSidebarOpen={isSidebarOpen}

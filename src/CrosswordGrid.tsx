@@ -115,19 +115,33 @@ export default function CrosswordGrid({
         )}
       </svg>
       <div className="clue-bar">
-        <div className="clue-arrow" onClick={goToPreviousClue}>
+        <button
+          type="button"
+          className="plain-button clue-arrow"
+          aria-label="Previous clue"
+          onClick={goToPreviousClue}
+        >
           &#10094;
-        </div>
-        <span className="clue-text" onClick={toggleOrientation}>
+        </button>
+        <button
+          type="button"
+          className="plain-button clue-text"
+          onClick={toggleOrientation}
+        >
           <strong>
             {activeClue}
             {horizontal ? "A" : "D"}
           </strong>{" "}
           {clueText}
-        </span>
-        <div className="clue-arrow" onClick={goToNextClue}>
+        </button>
+        <button
+          type="button"
+          className="plain-button clue-arrow"
+          aria-label="Next clue"
+          onClick={goToNextClue}
+        >
           &#10095;
-        </div>
+        </button>
       </div>
     </>
   );

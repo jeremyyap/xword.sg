@@ -1,20 +1,33 @@
-import React from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 type Props = {
-  content: React.ReactNode;
+  children: ReactNode;
   onHide: () => void;
 };
 
-export default function Modal({ content, onHide }: Props) {
+// A native modal dialog: it traps focus and closes on Esc, but not on a tap
+// outside it.
+export default function Modal({ children, onHide }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+    // Focus the dialog rather than its first button, which would otherwise
+    // show a focus ring on the close button every time.
+    dialog.current?.focus();
+  }, []);
+
   return (
-    <>
-      <div className="modal-bg" />
-      <div className="modal">
-        <div className="close-button" onClick={onHide}>
-          &times;
-        </div>
-        <div>{content}</div>
-      </div>
-    </>
+    <dialog ref={dialog} className="modal" tabIndex={-1} onClose={onHide}>
+      <button
+        type="button"
+        className="plain-button close-button"
+        aria-label="Close"
+        onClick={() => dialog.current?.close()}
+      >
+        &times;
+      </button>
+      {children}
+    </dialog>
   );
 }

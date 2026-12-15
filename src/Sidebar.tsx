@@ -18,13 +18,20 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
     useAuth0();
 
   return (
-    <div className={classnames({ sidebar: true, open: isSidebarOpen })}>
-      <IconX
-        size={40}
-        className="button"
+    // inert while closed, so its off-screen links can't be tabbed to.
+    <div
+      className={classnames({ sidebar: true, open: isSidebarOpen })}
+      inert={!isSidebarOpen}
+    >
+      <button
+        type="button"
+        className="plain-button"
+        aria-label="Close menu"
         onClick={handleClose}
         style={{ position: "absolute", top: 8, right: 8 }}
-      />
+      >
+        <IconX size={40} />
+      </button>
       <h2>xword.sg (Beta)</h2>
       {!isLoading && isAuthenticated && user != null && (
         <div className="sidebar-profile">
@@ -33,33 +40,37 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
         </div>
       )}
       {!isAuthenticated && !isLoading && (
-        <div className="sidebar-item" onClick={() => loginWithRedirect()}>
+        <button
+          type="button"
+          className="plain-button sidebar-item"
+          onClick={() => loginWithRedirect()}
+        >
           <IconLogin size={32} />
           Login
-        </div>
+        </button>
       )}
       {isAuthenticated && !isLoading && (
-        <div
-          className="sidebar-item"
+        <button
+          type="button"
+          className="plain-button sidebar-item"
           onClick={() =>
             logout({ logoutParams: { returnTo: window.location.origin } })
           }
         >
           <IconLogout size={32} />
           Logout
-        </div>
+        </button>
       )}
-      <a href="https://www.github.com/jeremyyap/xword.sg">
-        <div className="sidebar-item">
-          <IconBrandGit size={32} />
-          Source code
-        </div>
+      <a
+        className="sidebar-item"
+        href="https://www.github.com/jeremyyap/xword.sg"
+      >
+        <IconBrandGit size={32} />
+        Source code
       </a>
-      <a href="mailto:jeremy.yapjl@gmail.com">
-        <div className="sidebar-item">
-          <IconMail size={32} />
-          Contact
-        </div>
+      <a className="sidebar-item" href="mailto:jeremy.yapjl@gmail.com">
+        <IconMail size={32} />
+        Contact
       </a>
     </div>
   );

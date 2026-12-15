@@ -59,6 +59,31 @@ button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
 }
 
+/* Buttons that look like the text or icon inside them. */
+.plain-button {
+  appearance: none;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.back-to-latest {
+  display: block;
+  margin: 8px auto 0;
+}
+
+.link-button {
+  color: LinkText;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
 .crossword-grid {
   user-select: "none";
   height: 800px;
@@ -92,7 +117,7 @@ button:focus-visible {
   align-items: center;
   line-height: 40px;
 
-  :first-child {
+  > :first-child {
     margin-right: auto;
   }
 
@@ -101,26 +126,27 @@ button:focus-visible {
   }
 }
 
-.modal-bg {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-}
-
+/* A <dialog> opened with showModal(), centred near the top. */
 .modal {
-  position: fixed;
-  left: 50%;
   top: 100px;
+  bottom: auto;
   width: 90vw;
   max-width: 600px;
-  transform: translate(-50%, 0);
+  margin: 0 auto;
+  border: none;
+  color: inherit;
   background-color: #fff;
-  margin: auto;
   padding: 56px 40px;
   border-radius: 4px;
   box-shadow: rgba(0, 0, 0, 0.3) 0px 3px 12px -1px;
+
+  &:focus {
+    outline: none;
+  }
+
+  &::backdrop {
+    background: transparent;
+  }
 }
 
 .close-button {
@@ -163,7 +189,6 @@ button:focus-visible {
   > a {
     text-decoration: inherit;
     color: inherit;
-    cursor: auto;
   }
 
   .sidebar-item {

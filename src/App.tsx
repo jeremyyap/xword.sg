@@ -186,59 +186,50 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
         />
       )}
       {isCompleteModalOpen && (
-        <Modal
-          content={
-            <>
-              <p>
-                Congratulations! New puzzles are published at 10AM every day.
-              </p>
-              <p>
-                Join the{" "}
-                <a href="https://t.me/xwordsg" target="_blank">
-                  xword.sg Telegram channel
-                </a>{" "}
-                to receive notifications.
-              </p>
-              <p>
-                <a href="#" onClick={onShare}>
-                  Share this puzzle
-                </a>
-              </p>
-            </>
-          }
-          onHide={() => setIsCompleteModalDismissed(true)}
-        />
+        <Modal onHide={() => setIsCompleteModalDismissed(true)}>
+          <p>Congratulations! New puzzles are published at 10AM every day.</p>
+          <p>
+            Join the{" "}
+            <a href="https://t.me/xwordsg" target="_blank" rel="noreferrer">
+              xword.sg Telegram channel
+            </a>{" "}
+            to receive notifications.
+          </p>
+          <p>
+            <button
+              type="button"
+              className="plain-button link-button"
+              onClick={onShare}
+            >
+              Share this puzzle
+            </button>
+          </p>
+        </Modal>
       )}
       {isDatepickerOpen && (
-        <Modal
-          content={
-            <>
-              <h3>Archives</h3>
-              <DatePicker
-                selected={puzzleDate}
-                onChange={(date: Date | null) => date && setPuzzleDate(date)}
-                inline
-                minDate={MIN_DATE}
-                maxDate={MAX_DATE}
-              />
-              <div onClick={() => setPuzzleDate(new Date())}>
-                Back to latest
-              </div>
-            </>
-          }
-          onHide={() => setIsDatepickerOpen(false)}
-        />
+        <Modal onHide={() => setIsDatepickerOpen(false)}>
+          <h3>Archives</h3>
+          <DatePicker
+            selected={puzzleDate}
+            onChange={(date: Date | null) => date && setPuzzleDate(date)}
+            inline
+            minDate={MIN_DATE}
+            maxDate={MAX_DATE}
+          />
+          <button
+            type="button"
+            className="plain-button back-to-latest"
+            onClick={() => setPuzzleDate(new Date())}
+          >
+            Back to latest
+          </button>
+        </Modal>
       )}
       {isInfoOpen && (
-        <Modal
-          content={
-            <>
-              <h3>{ipuzData.title}</h3>
-              <p>By {ipuzData.author}</p>
-            </>
-          }
-          onHide={() => setIsInfoOpen(false)}
-        />
+        <Modal onHide={() => setIsInfoOpen(false)}>
+          <h3>{ipuzData.title}</h3>
+          <p>By {ipuzData.author}</p>
+        </Modal>
       )}
     </>
   );
