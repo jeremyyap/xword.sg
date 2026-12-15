@@ -46,16 +46,14 @@ export default function CrosswordCell({
         y1={row + 1}
         x2={col + 1}
         y2={row}
-        vectorEffect="non-scaling-stroke"
-        stroke="red"
-        strokeWidth={2}
+        className="wrong-mark"
       />
     </g>
   );
 
   return (
-    <g onClick={isWall ? undefined : handleClick}>
-      <rect x={col} y={row} width={1} height={1} className={cellClass} />
+    <g className={cellClass} onClick={isWall ? undefined : handleClick}>
+      <rect x={col} y={row} width={1} height={1} />
       {clueNumber && (
         <text
           x={col + 0.05}
@@ -89,14 +87,7 @@ function getCellDecoration(
   if (cellInfo instanceof Object) {
     if (cellInfo.style.shapebg === "circle") {
       return (
-        <circle
-          cx={col + 0.5}
-          cy={row + 0.5}
-          r={0.5}
-          fill="none"
-          stroke="black"
-          strokeWidth={0.01}
-        />
+        <circle cx={col + 0.5} cy={row + 0.5} r={0.5} className="circle-mark" />
       );
     }
   }

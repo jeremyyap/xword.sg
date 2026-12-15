@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { Auth0Provider } from "@auth0/auth0-react";
 import AppContainer from "./AppContainer";
 import { AUTH0_AUDIENCE } from "./config";
+import "@fontsource-variable/space-grotesk";
 import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

@@ -1,22 +1,33 @@
-* {
-  box-sizing: border-box;
-}
-
-#root {
-  max-width: 1280px;
-  margin: 0 auto;
-  text-align: center;
-}
+/*
+ * A Mondrian composition: thick black lines between flat fields of white,
+ * red, yellow and blue. The board's background is the line colour, and
+ * the gaps between its blocks let it show through.
+ */
 
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  --ink: #111111;
+  --canvas: #ece8df;
+  --paper: #fbfaf6;
+  --muted: #6b6760;
+  --red: #d7261e;
+  --yellow: #f6c90e;
+  --blue: #1f4e9c;
+  --on-red: #ffffff;
+  --on-blue: #ffffff;
+  --on-yellow: #111111;
+  /* Red used for text and marks on white or dark fields. */
+  --red-text: var(--red);
+  --line: 4px;
+  --grid-line: 3px;
+  /* The board is square: as wide as fits, leaving room for the header, the
+     clue bar and, on touch screens, the keyboard. */
+  --board: min(760px, 100vw - 16px, 100dvh - 190px);
+
+  color-scheme: light;
+  font-family: "Space Grotesk Variable", system-ui, sans-serif;
   line-height: 1.5;
-  font-weight: 400;
-
-  color-scheme: light dark;
-  color: #213547;
-  background-color: #ffffff;
-
+  color: var(--ink);
+  background-color: var(--canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -24,39 +35,63 @@
   -webkit-text-size-adjust: 100%;
 }
 
-a {
-  font-weight: 500;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #050505;
+    --canvas: #161616;
+    --paper: #2a2a2d;
+    --muted: #a9a49a;
+    /* Muted primaries, so they glow less against the dark. */
+    --red: #b03a31;
+    --yellow: #c9a33a;
+    --blue: #2e5492;
+    --red-text: #e8776c;
+    --on-yellow: #111111;
+
+    color-scheme: dark;
+    color: #f1ede4;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --line: 3px;
+    --grid-line: 2px;
+    --board: min(760px, 100vw - 12px, 100dvh - 330px);
+  }
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  display: flex;
-  place-items: center;
   min-width: 320px;
 }
 
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+#root {
+  padding: 8px 0 16px;
 }
 
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #f9f9f9;
-  cursor: pointer;
-  transition: border-color 0.25s;
+a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
-button:hover {
-  border-color: #646cff;
+
+h2,
+h3 {
+  margin: 0 0 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }
 
 /* Buttons that look like the text or icon inside them. */
@@ -73,210 +108,442 @@ button:focus-visible {
   cursor: pointer;
 }
 
-.back-to-latest {
-  display: block;
-  margin: 8px auto 0;
-}
-
 .link-button {
-  color: LinkText;
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
-.crossword-grid {
-  --cell: white;
-  --cell-wall: black;
-  --cell-active: yellow;
-  --cell-active-clue: cyan;
-  --cell-text: black;
+/* The framed composition: header, grid and clue bar. */
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--line);
+  width: calc(var(--board) + 2 * var(--line));
+  margin: 0 auto;
+  border: var(--line) solid var(--ink);
+  background: var(--ink);
+}
 
+.header {
+  display: flex;
+  gap: var(--line);
+  height: 56px;
+
+  > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--paper);
+  }
+}
+
+.header-menu,
+.header-archives,
+.header-info {
+  flex: 0 0 56px;
+}
+
+.header-menu {
+  background: var(--red);
+  color: var(--on-red);
+}
+
+.header-title {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 0 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+
+  span {
+    color: var(--red-text);
+  }
+
+  /* Too narrow for the wordmark: leave the block as a plain field. */
+  @media (max-width: 520px) {
+    font-size: 0;
+  }
+}
+
+.header-autocheck {
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 17px;
+  font-weight: 600;
+
+  &[aria-pressed="true"] {
+    background: var(--yellow);
+    color: var(--on-yellow);
+  }
+}
+
+.header-archives {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
+/* The grid: black lines, white fields; the active clue is blue and the
+   active cell yellow. */
+.crossword-grid {
+  display: block;
+  width: var(--board);
+  height: var(--board);
+  background: var(--paper);
   user-select: none;
+  -webkit-user-select: none;
+
+  rect {
+    fill: var(--paper);
+    stroke: var(--ink);
+    stroke-width: var(--grid-line);
+    vector-effect: non-scaling-stroke;
+  }
+
+  text {
+    fill: currentColor;
+  }
 
   .cell {
-    fill: var(--cell);
-    stroke: black;
-    stroke-width: 0.01;
+    cursor: pointer;
+  }
+  .wall {
+    cursor: default;
 
-    &.wall {
-      fill: var(--cell-wall);
+    rect {
+      fill: var(--ink);
     }
-    &.active-cell {
-      fill: var(--cell-active);
+  }
+  .active-clue {
+    color: var(--on-blue);
+
+    rect {
+      fill: var(--blue);
     }
-    &.active-clue {
-      fill: var(--cell-active-clue);
+  }
+  .active-cell {
+    color: var(--on-yellow);
+
+    rect {
+      fill: var(--yellow);
     }
   }
 
-  .clue-number,
-  .cell-input {
-    fill: var(--cell-text);
-  }
   .clue-number {
-    font-size: 0.25px;
+    font-size: 0.26px;
+    font-weight: 600;
   }
   .cell-input {
-    font-size: 0.5px;
+    font-size: 0.54px;
+    font-weight: 600;
   }
 
-  height: 800px;
-  width: 800px;
-  max-height: min(100vw, calc(100vh - 256px));
-  max-width: min(100vw, calc(100vh - 256px));
+  .wrong-mark {
+    stroke: var(--red-text);
+    stroke-width: 4px;
+    stroke-linecap: square;
+    vector-effect: non-scaling-stroke;
+  }
+  .active-clue .wrong-mark,
+  .active-cell .wrong-mark {
+    stroke: var(--ink);
+  }
+
+  .circle-mark {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+  }
 }
 
 .clue-bar {
   display: flex;
-  align-items: center;
-  margin-bottom: 8px;
-  font-size: 16px;
-  min-height: 48px;
-}
+  gap: var(--line);
+  min-height: 60px;
 
-.clue-text {
-  flex-grow: 1;
-  text-align: left;
+  > * {
+    background: var(--paper);
+  }
 }
 
 .clue-arrow {
+  flex: 0 0 48px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-size: 18px;
+  text-align: center;
+}
+
+.clue-text {
+  flex: 1;
   padding: 8px 16px;
-}
+  font-size: 17px;
+  line-height: 1.35;
+  text-align: left;
 
-.header {
-  padding: 8px;
-  font-size: 20px;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  line-height: 40px;
-
-  > :first-child {
-    margin-right: auto;
-  }
-
-  > :not(:first-child) {
-    margin-left: 16px;
+  strong {
+    margin-right: 6px;
+    color: var(--red-text);
+    font-weight: 700;
   }
 }
 
-/* A <dialog> opened with showModal(), centred near the top. */
+.sync-status {
+  min-height: 1.5em;
+  margin: 8px auto 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Dialogs: a framed panel with a strip of red, yellow and blue on top. */
 .modal {
-  top: 100px;
+  top: 96px;
   bottom: auto;
-  width: 90vw;
-  max-width: 600px;
+  width: min(90vw, 520px);
   margin: 0 auto;
-  border: none;
+  padding: 72px 32px 32px;
+  border: var(--line) solid var(--ink);
+  border-radius: 0;
   color: inherit;
-  background-color: #fff;
-  padding: 56px 40px;
-  border-radius: 4px;
-  box-shadow: rgba(0, 0, 0, 0.3) 0px 3px 12px -1px;
+  background:
+    linear-gradient(
+        to right,
+        var(--red) 0 46%,
+        var(--ink) 46% calc(46% + var(--line)),
+        var(--yellow) calc(46% + var(--line)) 72%,
+        var(--ink) 72% calc(72% + var(--line)),
+        var(--blue) calc(72% + var(--line))
+      )
+      top / 100% 40px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 40px / 100% var(--line) no-repeat,
+    var(--paper);
+  text-align: center;
 
   &:focus {
     outline: none;
   }
 
   &::backdrop {
-    background: transparent;
+    background: rgb(0 0 0 / 0.25);
+  }
+
+  p {
+    margin: 0 0 16px;
   }
 }
 
 .close-button {
-  font-size: 40px;
-  line-height: 40px;
-  height: 40px;
-  width: 40px;
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  border-left: var(--line) solid var(--ink);
+  background: var(--paper);
+  font-size: 28px;
+  line-height: 1;
 }
 
-.button {
-  display: flex;
-  align-items: center;
-  font-size: 20px;
-  user-select: none;
-  cursor: pointer;
-  gap: 4px;
+.back-to-latest {
+  display: block;
+  margin: 16px auto 0;
+  padding: 8px 16px;
+  border: var(--line) solid var(--ink);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-weight: 600;
 }
 
+/* The menu: a panel ruled into blocks. */
 .sidebar {
   position: fixed;
-  left: 0;
   top: 0;
   bottom: 0;
-  width: 400px;
+  left: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: var(--line);
+  width: 360px;
   max-width: 90vw;
-  transform: translateX(-100%);
-  background-color: #ccc;
+  border-right: var(--line) solid var(--ink);
+  background: var(--ink);
+  transform: translateX(-105%);
   transition: 0.3s ease-in-out transform;
   text-align: left;
-  padding: 32px;
-  z-index: 100;
 
   &.open {
     transform: translateX(0);
   }
 
-  > a {
-    text-decoration: inherit;
-    color: inherit;
+  > * {
+    margin: 0;
+    background: var(--paper);
   }
 
-  .sidebar-item {
-    cursor: pointer;
+  .sidebar-title {
+    padding: 28px 24px 20px;
+    background: var(--red);
+    color: var(--on-red);
+    font-size: 28px;
+    letter-spacing: -0.03em;
+
+    small {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+  }
+
+  .sidebar-close {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 48px;
+    height: 48px;
     display: flex;
     align-items: center;
-    font-size: 20px;
-    gap: 8px;
-    padding: 16px 0;
-    margin: 16px 0;
-
-    &:hover {
-      text-decoration: underline;
-    }
+    justify-content: center;
+    border-left: var(--line) solid var(--ink);
+    border-bottom: var(--line) solid var(--ink);
+    background: var(--paper);
   }
 
   .sidebar-profile {
     display: flex;
     align-items: center;
     gap: 16px;
+    padding: 16px 24px;
+
+    img {
+      border: var(--line) solid var(--ink);
+    }
+    h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+  }
+
+  .sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 18px 24px;
+    color: inherit;
+    font-size: 19px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+  }
+
+  /* The rest of the panel: an empty blue field. */
+  &::after {
+    content: "";
+    flex: 1;
+    background: var(--blue);
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .crossword-grid {
-    --cell: #555;
-    --cell-active: #6495ed;
-    --cell-active-clue: #0f52ba;
-    --cell-text: white;
+/* The archive's date picker. */
+.react-datepicker {
+  border: var(--line) solid var(--ink) !important;
+  border-radius: 0 !important;
+  background: var(--paper) !important;
+  color: inherit !important;
+  font-family: inherit !important;
+  font-size: 15px !important;
+
+  .react-datepicker__header {
+    border-bottom: var(--line) solid var(--ink);
+    border-radius: 0 !important;
+    background: var(--yellow);
   }
-  :root {
-    color: rgba(255, 255, 255, 0.87);
-    background-color: #242424;
+  .react-datepicker__current-month,
+  .react-datepicker__day-name {
+    color: var(--on-yellow);
+    font-weight: 700;
   }
-  button {
-    background-color: #1a1a1a;
+  .react-datepicker__navigation-icon::before {
+    border-color: var(--on-yellow);
   }
-  .hg-theme-default.react-simple-keyboard {
-    background-color: rgb(64, 64, 64);
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    max-width: 600px;
-    margin: 0 auto;
+  .react-datepicker__day {
+    border-radius: 0 !important;
+    color: inherit;
+
+    &:hover {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
   }
-  .hg-theme-default .hg-button {
-    background-color: rgb(36, 36, 36);
+  .react-datepicker__day--selected,
+  .react-datepicker__day--keyboard-selected {
+    background: var(--blue) !important;
+    color: var(--on-blue) !important;
   }
-  div.sidebar {
-    background-color: #444;
+  .react-datepicker__day--today {
+    box-shadow: inset 0 0 0 2px var(--red);
   }
-  .modal {
-    background-color: #424242;
-    color: white;
+  .react-datepicker__day--disabled {
+    color: var(--muted) !important;
+    opacity: 0.5;
+  }
+}
+
+/* The on-screen keyboard for touch screens, along the bottom edge. */
+.hg-theme-default.react-simple-keyboard {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--board) + 2 * var(--line));
+  max-width: 100%;
+  margin: 0 auto;
+  padding: var(--line) var(--line)
+    calc(var(--line) + env(safe-area-inset-bottom));
+  border-radius: 0;
+  background: var(--ink);
+  font-family: inherit;
+
+  .hg-row {
+    gap: var(--line);
+  }
+  .hg-row:not(:last-child) {
+    margin-bottom: var(--line);
+  }
+  .hg-button {
+    height: 46px;
+    margin: 0 !important;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--paper);
+    color: inherit;
+    font-size: 18px;
+    font-weight: 600;
+
+    &.hg-activeButton {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+  }
+  .hg-button[data-skbtn="{bksp}"] {
+    background: var(--red);
+    color: var(--on-red);
+    font-size: 15px;
   }
 }

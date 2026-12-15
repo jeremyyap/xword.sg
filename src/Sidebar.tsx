@@ -25,14 +25,15 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
     >
       <button
         type="button"
-        className="plain-button"
+        className="plain-button sidebar-close"
         aria-label="Close menu"
         onClick={handleClose}
-        style={{ position: "absolute", top: 8, right: 8 }}
       >
-        <IconX size={40} />
+        <IconX size={28} />
       </button>
-      <h2>xword.sg (Beta)</h2>
+      <h2 className="sidebar-title">
+        xword<span>.sg</span> <small>Beta</small>
+      </h2>
       {!isLoading && isAuthenticated && user != null && (
         <div className="sidebar-profile">
           <img src={user.picture} alt={user.name} width={48} height={48} />
@@ -45,7 +46,7 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
           className="plain-button sidebar-item"
           onClick={() => loginWithRedirect()}
         >
-          <IconLogin size={32} />
+          <IconLogin size={26} />
           Login
         </button>
       )}
@@ -57,7 +58,7 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
             logout({ logoutParams: { returnTo: window.location.origin } })
           }
         >
-          <IconLogout size={32} />
+          <IconLogout size={26} />
           Logout
         </button>
       )}
@@ -65,11 +66,11 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
         className="sidebar-item"
         href="https://www.github.com/jeremyyap/xword.sg"
       >
-        <IconBrandGit size={32} />
+        <IconBrandGit size={26} />
         Source code
       </a>
       <a className="sidebar-item" href="mailto:jeremy.yapjl@gmail.com">
-        <IconMail size={32} />
+        <IconMail size={26} />
         Contact
       </a>
     </div>

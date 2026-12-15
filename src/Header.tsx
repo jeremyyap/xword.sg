@@ -31,38 +31,41 @@ export default function Header({
       <div className="header">
         <button
           type="button"
-          className="plain-button"
+          className="plain-button header-menu"
           aria-label="Menu"
           aria-expanded={isSidebarOpen}
           onClick={toggleIsSidebarOpen}
           style={{ visibility: isSidebarOpen ? "hidden" : "visible" }}
         >
-          <IconMenu2 size={40} />
+          <IconMenu2 size={30} />
         </button>
+        <div className="header-title">
+          xword<span>.sg</span>
+        </div>
         <button
           type="button"
-          className="plain-button button"
+          className="plain-button header-autocheck"
           aria-pressed={isAutoCheckEnabled}
           onClick={toggleAutoCheck}
         >
-          <CheckIcon size={32} />
+          <CheckIcon size={24} />
           <span>Auto-check</span>
         </button>
         <button
           type="button"
-          className="plain-button"
+          className="plain-button header-archives"
           aria-label="Archives"
           onClick={openDatepicker}
         >
-          <IconCalendarEvent size={32} />
+          <IconCalendarEvent size={28} />
         </button>
         <button
           type="button"
-          className="plain-button"
+          className="plain-button header-info"
           aria-label="Puzzle info"
           onClick={openInfo}
         >
-          <IconInfoSquare size={32} />
+          <IconInfoSquare size={28} />
         </button>
       </div>
       <Sidebar

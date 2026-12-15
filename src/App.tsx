@@ -162,21 +162,25 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
 
   return (
     <>
-      <Header
-        isAutoCheckEnabled={isAutoCheckEnabled}
-        openDatepicker={() => setIsDatepickerOpen(true)}
-        openInfo={() => setIsInfoOpen(true)}
-        toggleAutoCheck={toggleAutoCheck}
-      />
-      <CrosswordGrid
-        data={crosswordData}
-        inputGrid={inputGrid}
-        selection={selection}
-        setSelection={setSelection}
-        isAutoCheckEnabled={isAutoCheckEnabled}
-      />
-      {syncStatus === "syncing" && "Syncing..."}
-      {syncStatus === "login-required" && "Log in again to sync"}
+      <main className="board">
+        <Header
+          isAutoCheckEnabled={isAutoCheckEnabled}
+          openDatepicker={() => setIsDatepickerOpen(true)}
+          openInfo={() => setIsInfoOpen(true)}
+          toggleAutoCheck={toggleAutoCheck}
+        />
+        <CrosswordGrid
+          data={crosswordData}
+          inputGrid={inputGrid}
+          selection={selection}
+          setSelection={setSelection}
+          isAutoCheckEnabled={isAutoCheckEnabled}
+        />
+      </main>
+      <p className="sync-status" aria-live="polite">
+        {syncStatus === "syncing" && "Syncing..."}
+        {syncStatus === "login-required" && "Log in again to sync"}
+      </p>
       {hasTouchScreen && (
         <Keyboard
           layout={{
