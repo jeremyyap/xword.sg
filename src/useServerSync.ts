@@ -66,8 +66,12 @@ export default function useServerSync({
 
   const getToken = useCallback(async () => {
     try {
-      token.current = await getAccessTokenSilently();
-      return token.current;
+      const accessToken = await getAccessTokenSilently();
+      if (!accessToken) {
+        throw new Error("No access token");
+      }
+      token.current = accessToken;
+      return accessToken;
     } catch (error) {
       // Usually login_required: keep playing and saving locally.
       token.current = null;

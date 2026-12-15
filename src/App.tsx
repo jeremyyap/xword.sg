@@ -201,7 +201,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
               <h3>Archives</h3>
               <DatePicker
                 selected={puzzleDate}
-                onChange={setPuzzleDate}
+                onChange={(date: Date | null) => date && setPuzzleDate(date)}
                 inline
                 minDate={MIN_DATE}
                 maxDate={MAX_DATE}
