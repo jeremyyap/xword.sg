@@ -1,4 +1,4 @@
-import { CellData, CellSelection } from "./CrosswordData";
+import type { CellData, CellSelection } from "./CrosswordData";
 
 export function checkGrid(
   inputGrid: Array<Array<CellData>>,

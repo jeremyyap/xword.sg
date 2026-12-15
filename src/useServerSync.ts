@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth0 } from "@auth0/auth0-react";
-import { fetchSave, prepareSave, PreparedSave, sendSave } from "./api";
-import { filledCount, Grid, isGrid } from "./localProgress";
+import { fetchSave, prepareSave, type PreparedSave, sendSave } from "./api";
+import { filledCount, type Grid, isGrid } from "./localProgress";
 
 // How often unsaved changes go to the server. Progress is also kept in the
 // browser on every change, so this only limits how stale the other devices'

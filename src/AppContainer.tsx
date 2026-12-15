@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IpuzData } from "./useCrosswordData";
+import type { IpuzData } from "./useCrosswordData";
 import App from "./App";
 import { format } from "date-fns";
 

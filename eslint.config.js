@@ -1,18 +1,21 @@
 import js from "@eslint/js";
+import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
-export default tseslint.config(
-  { ignores: ["dist", "lambda_saves", "lambda_publish_crossword", "terraform"] },
+export default defineConfig([
+  globalIgnores([
+    "dist",
+    "lambda_saves",
+    "lambda_publish_crossword",
+    "terraform",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
-    extends: [
-      js.configs.recommended,
-      ...tseslint.configs.recommended,
-    ],
-    languageOptions: { ecmaVersion: 2020, globals: globals.browser },
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: { globals: globals.browser },
     plugins: { "react-hooks": reactHooks, "react-refresh": reactRefresh },
     rules: {
       // The two rules plugin v4 recommended. v7's recommended set adds React
@@ -25,4 +28,4 @@ export default tseslint.config(
       ],
     },
   },
-);
+]);

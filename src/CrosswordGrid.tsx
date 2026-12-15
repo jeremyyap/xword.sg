@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import CrosswordCell from "./CrosswordCell";
-import { CellSelection, CrosswordData } from "./CrosswordData";
+import type { CellSelection, CrosswordData } from "./CrosswordData";
 import { getClueStart } from "./gridUtils";
 
 type Props = {

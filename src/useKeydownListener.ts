@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import { CellData, CellSelection } from "./CrosswordData";
+import type { CellData, CellSelection } from "./CrosswordData";
 import { getNextCell, getPreviousCell } from "./gridUtils";
 
 export default function useKeydownListener(

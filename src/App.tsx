@@ -1,14 +1,14 @@
 import CrosswordGrid from "./CrosswordGrid";
 import { SITE_URL } from "./config";
 import { useState, useCallback, useEffect } from "react";
-import { CellSelection } from "./CrosswordData";
+import type { CellSelection } from "./CrosswordData";
 import {
   getInitialActiveState,
   checkGrid,
   getNextCell,
   getPreviousCell,
 } from "./gridUtils";
-import useCrosswordData, { IpuzData } from "./useCrosswordData";
+import useCrosswordData, { type IpuzData } from "./useCrosswordData";
 import useKeydownListener from "./useKeydownListener";
 import Keyboard from "react-simple-keyboard";
 import "react-simple-keyboard/build/css/index.css";

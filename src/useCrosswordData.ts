@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { CrosswordData } from "./CrosswordData";
+import type { CrosswordData } from "./CrosswordData";
 
 export default function useCrosswordData(data: IpuzData): CrosswordData {
   return useMemo(() => {

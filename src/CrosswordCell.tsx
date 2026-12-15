@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from "react";
-import { CellData } from "./CrosswordData";
+import type { CellData } from "./CrosswordData";
 
 type Props = {
   row: number;
