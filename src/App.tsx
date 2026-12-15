@@ -133,6 +133,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
       setInputGrid((inputGrid) => {
         const { row, col } = cell;
         const newInputGrid = [...inputGrid];
+        newInputGrid[row] = [...newInputGrid[row]];
         newInputGrid[row][col] = input;
         return newInputGrid;
       });
