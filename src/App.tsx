@@ -1,6 +1,5 @@
 import CrosswordGrid from "./CrosswordGrid";
 import { SITE_URL } from "./config";
-import { fetchSave, prepareSave, sendSave } from "./api";
 import { useState, useCallback, useEffect } from "react";
 import { CellSelection } from "./CrosswordData";
 import {
@@ -19,8 +18,8 @@ import Header from "./Header";
 import DatePicker from "react-datepicker";
 
 import "react-datepicker/dist/react-datepicker.css";
-import { useAuth0 } from "@auth0/auth0-react";
-import { useDebounce } from "./utils";
+import { loadLocal, saveLocal } from "./localProgress";
+import useServerSync from "./useServerSync";
 
 type Props = {
   ipuzData: IpuzData;
@@ -48,65 +47,42 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
       () => new Array(width).fill(""),
     );
 
-  const [inputGrid, setInputGrid] = useState(getInitialState(height, width));
+  const [inputGrid, setInputGrid] = useState(
+    () => loadLocal(title, height, width) ?? getInitialState(height, width),
+  );
   const [completed, setCompleted] = useState(false);
   const [selection, setSelection] = useState(getInitialActiveState(puzzleGrid));
   const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false);
   const [isAutoCheckEnabled, setIsAutoCheckEnabled] = useState(false);
   const [isDatepickerOpen, setIsDatepickerOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(true);
   const [isDirty, setIsDirty] = useState(false);
 
-  const { getAccessTokenSilently, isAuthenticated, isLoading } = useAuth0();
-
+  // isDirty: the player has changed the grid in this session.
   useEffect(() => {
-    if (isLoading) {
-      return;
+    if (isDirty) {
+      saveLocal(title, inputGrid);
     }
+  }, [title, inputGrid, isDirty]);
 
-    if (!isAuthenticated) {
-      setIsSyncing(false);
-      return;
-    }
+  // A newer copy from the server replaces the local one.
+  const replaceInputGrid = useCallback(
+    (grid: string[][]) => {
+      setInputGrid(grid);
+      saveLocal(title, grid);
+    },
+    [title],
+  );
 
-    getAccessTokenSilently()
-      .then((accessToken) => fetchSave(accessToken, title))
-      .then((state) => {
-        if (state != null) {
-          setInputGrid(state.inputGrid);
-        }
-      })
-      .catch((error) => console.error(error))
-      .finally(() => setIsSyncing(false));
-  }, [title, isAuthenticated, isLoading, getAccessTokenSilently]);
-
-  const debouncedInputGrid = useDebounce(inputGrid, 2000);
-  const debouncedIsDirty = useDebounce(isDirty, 2000);
-  useEffect(() => {
-    if (!debouncedIsDirty || !isAuthenticated) {
-      return;
-    }
-
-    setIsSyncing(true);
-    getAccessTokenSilently()
-      .then(async (accessToken) =>
-        sendSave(
-          accessToken,
-          title,
-          await prepareSave({ inputGrid: debouncedInputGrid }),
-        ),
-      )
-      .then(() => setIsDirty(false))
-      .catch((error) => console.error(error))
-      .finally(() => setIsSyncing(false));
-  }, [
-    title,
-    isAuthenticated,
-    debouncedIsDirty,
-    debouncedInputGrid,
-    getAccessTokenSilently,
-  ]);
+  const syncStatus = useServerSync({
+    date: title,
+    height,
+    width,
+    inputGrid,
+    setInputGrid: replaceInputGrid,
+    hasEdited: isDirty,
+    completed,
+  });
 
   const handleInput = useCallback(
     (input: string, cell: CellSelection) => {
@@ -194,7 +170,8 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
         setSelection={setSelection}
         isAutoCheckEnabled={isAutoCheckEnabled}
       />
-      {isSyncing && "Syncing..."}
+      {syncStatus === "syncing" && "Syncing..."}
+      {syncStatus === "login-required" && "Log in again to sync"}
       {useIsMobileBrowser() && (
         <Keyboard
           layout={{
