@@ -23,6 +23,8 @@ resource "aws_lambda_function" "publish_crossword" {
 
   runtime = "python3.11"
 
+  depends_on = [aws_cloudwatch_log_group.publish_crossword]
+
   environment {
     variables = {
       SOURCE_BUCKET              = aws_s3_bucket.queue.id
@@ -101,4 +103,14 @@ resource "aws_lambda_permission" "allow_cloudwatch_to_publish" {
   function_name = aws_lambda_function.publish_crossword.function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.every_10AM.arn
+}
+
+resource "aws_cloudwatch_log_group" "publish_crossword" {
+  name              = "/aws/lambda/publish_crossword"
+  retention_in_days = 14
+}
+
+resource "aws_iam_role_policy_attachment" "publisher_logs" {
+  role       = aws_iam_role.publisher.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
