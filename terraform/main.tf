@@ -11,12 +11,14 @@ terraform {
     }
   }
 
-  required_version = ">= 0.14.9"
+  required_version = ">= 1.10"
 
   backend "s3" {
     bucket = "terraform.xword.sg"
     key    = "terraform.tfstate"
     region = "ap-southeast-1"
+    # Lock state with a .tflock object next to it (Terraform 1.10+).
+    use_lockfile = true
   }
 }
 
