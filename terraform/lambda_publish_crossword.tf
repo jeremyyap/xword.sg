@@ -25,10 +25,12 @@ resource "aws_lambda_function" "publish_crossword" {
 
   environment {
     variables = {
-      CLOUDFRONT_DISTRIBUTION_ID_1 = aws_cloudfront_distribution.www_xword_sg.id
-      CLOUDFRONT_DISTRIBUTION_ID_2 = aws_cloudfront_distribution.xword_sg.id
-      TELEGRAM_BOT_TOKEN = var.TELEGRAM_BOT_TOKEN
-      TELEGRAM_CHAT_ID = var.TELEGRAM_CHAT_ID
+      SOURCE_BUCKET              = aws_s3_bucket.queue.id
+      DESTINATION_BUCKET         = aws_s3_bucket.site.id
+      CLOUDFRONT_DISTRIBUTION_ID = aws_cloudfront_distribution.site.id
+      SITE_URL                   = local.site_url
+      TELEGRAM_BOT_TOKEN         = var.TELEGRAM_BOT_TOKEN
+      TELEGRAM_CHAT_ID           = var.TELEGRAM_CHAT_ID
     }
   }
 }
@@ -52,45 +54,29 @@ resource "aws_iam_role" "publisher" {
 EOF
 }
 
+data "aws_iam_policy_document" "publisher" {
+  statement {
+    sid       = "putObject"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.site.arn}/*"]
+  }
+
+  statement {
+    sid       = "getObject"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.queue.arn}/*"]
+  }
+
+  statement {
+    sid       = "createInvalidation"
+    actions   = ["cloudfront:CreateInvalidation"]
+    resources = [aws_cloudfront_distribution.site.arn]
+  }
+}
+
 resource "aws_iam_policy" "publisher_s3_bucket_access" {
   name   = "crossword-publisher-s3-bucket-access"
-  policy = <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "putObject",
-      "Effect": "Allow",
-      "Action": [
-        "s3:PutObject"
-      ],
-      "Resource": [
-        "arn:aws:s3:::www.xword.sg/*"
-      ]
-    },
-    {
-      "Sid": "getObject",
-      "Effect": "Allow",
-      "Action": [
-        "s3:GetObject"
-      ],
-      "Resource": [
-        "arn:aws:s3:::queue.xword.sg/*"
-      ]
-    },
-    {
-      "Sid": "createInvalidation",
-      "Effect": "Allow",
-      "Action": [
-        "cloudfront:CreateInvalidation"
-      ],
-      "Resource": [
-        "*"
-      ]
-    }
-  ]
-}
-EOF
+  policy = data.aws_iam_policy_document.publisher.json
 }
 
 resource "aws_iam_role_policy_attachment" "publisher_s3_bucket_access" {

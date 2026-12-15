@@ -31,7 +31,16 @@ provider "aws" {
   region = "us-east-1"
 }
 
+variable "domain" {
+  description = "The site's domain. The API is served at api.<domain>."
+  type        = string
+  default     = "xword.jeremyy.dev"
+}
+
 locals {
+  api_domain = "api.${var.domain}"
+  site_url   = "https://${var.domain}"
+
   mime_types = {
     "html" = "text/html"
     "css"  = "text/css"
@@ -39,13 +48,24 @@ locals {
   }
 }
 
-resource "aws_route53_zone" "main" {
-  name = "xword.sg"
+# --- DNS ---------------------------------------------------------------------
+# jeremyy.dev's DNS is on Cloudflare (jeremyyap/jeremyyap.github.io, terraform/),
+# which delegates this subdomain here with NS records for these name servers.
+
+resource "aws_route53_zone" "xword" {
+  name = var.domain
 }
 
+output "name_servers" {
+  description = "Add these as NS records for the domain in Cloudflare."
+  value       = aws_route53_zone.xword.name_servers
+}
+
+# --- Certificate (CloudFront and edge API domains need us-east-1) --------------
+
 resource "aws_acm_certificate" "cert" {
-  domain_name               = "xword.sg"
-  subject_alternative_names = ["*.xword.sg"]
+  domain_name               = var.domain
+  subject_alternative_names = ["*.${var.domain}"]
   validation_method         = "DNS"
   provider                  = aws.us-east-1
 
@@ -54,33 +74,79 @@ resource "aws_acm_certificate" "cert" {
   }
 }
 
-resource "aws_route53_record" "cert_dns" {
+# The apex and the wildcard need the same validation record, so the second
+# write overwrites the first with identical values (allow_overwrite).
+resource "aws_route53_record" "cert_validation" {
+  for_each = {
+    for o in aws_acm_certificate.cert.domain_validation_options : o.domain_name => o
+  }
+
   allow_overwrite = true
-  name            = tolist(aws_acm_certificate.cert.domain_validation_options)[0].resource_record_name
-  records         = [tolist(aws_acm_certificate.cert.domain_validation_options)[0].resource_record_value]
-  type            = tolist(aws_acm_certificate.cert.domain_validation_options)[0].resource_record_type
-  zone_id         = aws_route53_zone.main.zone_id
+  zone_id         = aws_route53_zone.xword.zone_id
+  name            = each.value.resource_record_name
+  type            = each.value.resource_record_type
+  records         = [each.value.resource_record_value]
   ttl             = 60
 }
 
-resource "aws_s3_bucket" "queue_xword_sg" {
-  bucket = "queue.xword.sg"
+# Waits until the certificate is issued, so nothing uses it before then.
+resource "aws_acm_certificate_validation" "cert" {
+  provider                = aws.us-east-1
+  certificate_arn         = aws_acm_certificate.cert.arn
+  validation_record_fqdns = [for r in aws_route53_record.cert_validation : r.fqdn]
 }
 
-resource "aws_s3_bucket" "www_xword_sg" {
-  bucket = "www.xword.sg"
+# --- Buckets -----------------------------------------------------------------
+
+# Puzzles are uploaded here ahead of time as crosswords/YYYY-MM-DD.json.
+resource "aws_s3_bucket" "queue" {
+  bucket = "queue.${var.domain}"
 }
 
-resource "aws_s3_bucket_public_access_block" "www_xword_sg" {
-  bucket = aws_s3_bucket.www_xword_sg.id
+resource "aws_s3_bucket_public_access_block" "queue" {
+  bucket                  = aws_s3_bucket.queue.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
-resource "aws_s3_bucket_website_configuration" "www_xword_sg" {
-  bucket = aws_s3_bucket.www_xword_sg.id
+# The site and published puzzles. Private: only CloudFront reads it (OAC).
+resource "aws_s3_bucket" "site" {
+  bucket = var.domain
+}
 
-  index_document {
-    suffix = "index.html"
+resource "aws_s3_bucket_public_access_block" "site" {
+  bucket                  = aws_s3_bucket.site.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+data "aws_iam_policy_document" "site" {
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.site.arn}/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.site.arn]
+    }
   }
+}
+
+resource "aws_s3_bucket_policy" "site" {
+  bucket = aws_s3_bucket.site.id
+  policy = data.aws_iam_policy_document.site.json
+
+  depends_on = [aws_s3_bucket_public_access_block.site]
 }
 
 resource "aws_s3_object" "dist" {
@@ -88,41 +154,61 @@ resource "aws_s3_object" "dist" {
     for file in fileset("../dist/", "**") : file if !startswith(file, "crosswords")
   ])
   key          = each.value
-  bucket       = aws_s3_bucket.www_xword_sg.id
+  bucket       = aws_s3_bucket.site.id
   source       = "../dist/${each.value}"
   etag         = filemd5("../dist/${each.value}")
   content_type = lookup(local.mime_types, split(".", each.value)[1])
 }
 
-resource "aws_cloudfront_distribution" "www_xword_sg" {
-  origin {
-    domain_name = aws_s3_bucket_website_configuration.www_xword_sg.website_endpoint
-    origin_id   = "www.xword.sg"
+# The old xword.sg buckets leave Terraform but are not deleted here: delete
+# them by hand once the new site is checked.
+removed {
+  from = aws_s3_bucket.www_xword_sg
+  lifecycle {
+    destroy = false
+  }
+}
 
-    custom_origin_config {
-      http_port              = "80"
-      https_port             = "443"
-      origin_protocol_policy = "http-only"
-      origin_ssl_protocols   = ["TLSv1", "TLSv1.1", "TLSv1.2"]
-    }
+removed {
+  from = aws_s3_bucket.queue_xword_sg
+  lifecycle {
+    destroy = false
+  }
+}
+
+# --- CloudFront --------------------------------------------------------------
+
+resource "aws_cloudfront_origin_access_control" "site" {
+  name                              = var.domain
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
+
+# One distribution for the site (it used to be two: www and apex).
+resource "aws_cloudfront_distribution" "site" {
+  origin {
+    domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
+    origin_id                = "site"
+    origin_access_control_id = aws_cloudfront_origin_access_control.site.id
   }
 
   enabled             = true
   is_ipv6_enabled     = true
   default_root_object = "index.html"
 
-  aliases = ["www.xword.sg"]
+  aliases = [var.domain]
 
   default_cache_behavior {
-    cache_policy_id        = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+    cache_policy_id        = "658327ea-f89d-4fab-a63d-7e88639e58f6" # CachingOptimized
     cached_methods         = ["GET", "HEAD"]
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
     viewer_protocol_policy = "redirect-to-https"
-    target_origin_id       = "www.xword.sg"
+    target_origin_id       = "site"
   }
 
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate.cert.arn
+    acm_certificate_arn      = aws_acm_certificate_validation.cert.certificate_arn
     minimum_protocol_version = "TLSv1.2_2021"
     ssl_support_method       = "sni-only"
   }
@@ -135,84 +221,16 @@ resource "aws_cloudfront_distribution" "www_xword_sg" {
   }
 }
 
-resource "aws_cloudfront_distribution" "xword_sg" {
-  origin {
-    domain_name = aws_s3_bucket_website_configuration.www_xword_sg.website_endpoint
-    origin_id   = "xword.sg"
+resource "aws_route53_record" "site" {
+  for_each = toset(["A", "AAAA"])
 
-    custom_origin_config {
-      http_port              = "80"
-      https_port             = "443"
-      origin_protocol_policy = "http-only"
-      origin_ssl_protocols   = ["TLSv1", "TLSv1.1", "TLSv1.2"]
-    }
-  }
+  zone_id = aws_route53_zone.xword.zone_id
+  name    = var.domain
+  type    = each.value
 
-  enabled             = true
-  is_ipv6_enabled     = true
-  default_root_object = "index.html"
-
-  aliases = ["xword.sg"]
-
-  default_cache_behavior {
-    cache_policy_id        = "658327ea-f89d-4fab-a63d-7e88639e58f6"
-    cached_methods         = ["GET", "HEAD"]
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    viewer_protocol_policy = "redirect-to-https"
-    target_origin_id       = "xword.sg"
-  }
-
-  viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate.cert.arn
-    minimum_protocol_version = "TLSv1.2_2021"
-    ssl_support_method       = "sni-only"
-  }
-
-  restrictions {
-    geo_restriction {
-      locations        = []
-      restriction_type = "none"
-    }
-  }
-}
-
-resource "aws_route53_record" "www_xword_sg" {
   alias {
     evaluate_target_health = false
-    name                   = aws_cloudfront_distribution.www_xword_sg.domain_name
-    zone_id                = aws_cloudfront_distribution.www_xword_sg.hosted_zone_id
+    name                   = aws_cloudfront_distribution.site.domain_name
+    zone_id                = aws_cloudfront_distribution.site.hosted_zone_id
   }
-
-  name    = "www.xword.sg"
-  type    = "A"
-  zone_id = aws_route53_zone.main.id
-}
-
-resource "aws_route53_record" "xword_sg" {
-  alias {
-    evaluate_target_health = false
-    name                   = aws_cloudfront_distribution.xword_sg.domain_name
-    zone_id                = aws_cloudfront_distribution.xword_sg.hosted_zone_id
-  }
-
-  name    = "xword.sg"
-  type    = "A"
-  zone_id = aws_route53_zone.main.id
-}
-
-data "aws_iam_policy_document" "www_xword_sg" {
-  statement {
-    actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.www_xword_sg.arn}/*", ]
-
-    principals {
-      type        = "AWS"
-      identifiers = ["*"]
-    }
-  }
-}
-
-resource "aws_s3_bucket_policy" "www_xword_sg" {
-  bucket = aws_s3_bucket.www_xword_sg.id
-  policy = data.aws_iam_policy_document.www_xword_sg.json
 }

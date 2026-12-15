@@ -14,8 +14,10 @@ cf = boto3.client('cloudfront')
 
 TELEGRAM_BOT_TOKEN =os.environ.get("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID=os.environ.get("TELEGRAM_CHAT_ID")
-CLOUDFRONT_DISTRIBUTION_ID_1 = os.environ['CLOUDFRONT_DISTRIBUTION_ID_1']
-CLOUDFRONT_DISTRIBUTION_ID_2 = os.environ['CLOUDFRONT_DISTRIBUTION_ID_2']
+CLOUDFRONT_DISTRIBUTION_ID = os.environ['CLOUDFRONT_DISTRIBUTION_ID']
+SOURCE_BUCKET = os.environ['SOURCE_BUCKET']
+DESTINATION_BUCKET = os.environ['DESTINATION_BUCKET']
+SITE_URL = os.environ['SITE_URL']
 
 def lambda_handler(event, context):
     logger.info("New files uploaded to the source bucket.")
@@ -25,29 +27,15 @@ def lambda_handler(event, context):
     key = "crosswords/{}.json".format(title)
     latest_key = "crosswords/latest.json"
         
-    source_bucket = "queue.xword.sg"
-    destination_bucket = "www.xword.sg"
-    
-    source = {'Bucket': source_bucket, 'Key': key}
+    source = {'Bucket': SOURCE_BUCKET, 'Key': key}
         
     try:
-        response = s3.meta.client.copy(source, destination_bucket, key)
-        response = s3.meta.client.copy(source, destination_bucket, latest_key)
+        response = s3.meta.client.copy(source, DESTINATION_BUCKET, key)
+        response = s3.meta.client.copy(source, DESTINATION_BUCKET, latest_key)
         logger.info("File copied to the destination bucket successfully!")
 
         response = cf.create_invalidation(
-            DistributionId=CLOUDFRONT_DISTRIBUTION_ID_1,
-            InvalidationBatch={
-                'Paths': {
-                    'Quantity': 1,
-                    'Items': ["/{}".format(latest_key)]
-                },
-                'CallerReference': str(time.time()).replace(".", "")
-            }
-        )
-        logger.info("Successfully created invalidation {}".format(response['Invalidation']['Id']))
-        response = cf.create_invalidation(
-            DistributionId=CLOUDFRONT_DISTRIBUTION_ID_2,
+            DistributionId=CLOUDFRONT_DISTRIBUTION_ID,
             InvalidationBatch={
                 'Paths': {
                     'Quantity': 1,
@@ -63,7 +51,7 @@ def lambda_handler(event, context):
         response = http.request("GET", f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage", fields={
             'chat_id': TELEGRAM_CHAT_ID,
             'parse_mode': 'Markdown',
-            'text': f"New XWord published: [{date_str}](https://xword.sg/?t={title})"
+            'text': f"New XWord published: [{date_str}]({SITE_URL}/?t={title})"
         })
         logger.info(response.data)
 

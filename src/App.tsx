@@ -1,4 +1,5 @@
 import CrosswordGrid from "./CrosswordGrid";
+import { API_URL, SITE_URL } from "./config";
 import { useState, useCallback, useEffect } from "react";
 import { CellSelection } from "./CrosswordData";
 import {
@@ -70,7 +71,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
 
     getAccessTokenSilently()
       .then((accessToken) =>
-        fetch(`https://api.xword.sg/saves/${title}`, {
+        fetch(`${API_URL}/saves/${title}`, {
           method: "GET",
           headers: {
             Accept: "application/json",
@@ -100,7 +101,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     setIsSyncing(true);
     getAccessTokenSilently()
       .then((accessToken) =>
-        fetch(`https://api.xword.sg/saves/${title}`, {
+        fetch(`${API_URL}/saves/${title}`, {
           method: "POST",
           body: JSON.stringify({
             state: JSON.stringify({ inputGrid: debouncedInputGrid }),
@@ -176,7 +177,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
 
   const onShare = useCallback(
     async () => {
-      const url = `https://xword.sg/?t=${ipuzData.title}`;
+      const url = `${SITE_URL}/?t=${ipuzData.title}`;
       const shareData = {
           title: `XWord for ${ipuzData.title}`,
           text: "Check out this XWord puzzle!",
