@@ -32,7 +32,7 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
         <IconX size={28} />
       </button>
       <h2 className="sidebar-title">
-        xword<span>.sg</span> <small>Beta</small>
+        xword<span>sg</span> <small>Beta</small>
       </h2>
       {!isLoading && isAuthenticated && user != null && (
         <div className="sidebar-profile">

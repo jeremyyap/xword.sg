@@ -1,7 +1,7 @@
 provider "auth0" {}
 
 resource "auth0_client" "xword_sg" {
-  name                 = "xword.sg"
+  name                 = "xwordsg"
   app_type             = "spa"
   custom_login_page_on = true
   # Only needed for embedded login (a password form on our own page).

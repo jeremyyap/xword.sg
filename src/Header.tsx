@@ -40,7 +40,7 @@ export default function Header({
           <IconMenu2 size={30} />
         </button>
         <div className="header-title">
-          xword<span>.sg</span>
+          xword<span>sg</span>
         </div>
         <button
           type="button"
