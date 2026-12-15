@@ -1,4 +1,8 @@
+# Recipes run in /bin/sh, so load .env with "." rather than "source".
+.PHONY: apply plan
+
 apply:
-	terraform -chdir=terraform apply
+	. ./.env && terraform -chdir=terraform apply
+
 plan:
-	terraform -chdir=terraform plan
+	. ./.env && terraform -chdir=terraform plan
