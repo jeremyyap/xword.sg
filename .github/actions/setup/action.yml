@@ -5,6 +5,21 @@ description: >-
 runs:
   using: composite
   steps:
+    # A missing secret arrives as an empty string, which Terraform would
+    # happily plan with (e.g. blanking the Telegram token), so stop early.
+    - name: Check the secrets
+      shell: bash
+      run: |
+        for v in TF_VAR_TELEGRAM_BOT_TOKEN TF_VAR_TELEGRAM_CHAT_ID TF_VAR_ALERT_EMAIL AUTH0_DOMAIN AUTH0_CLIENT_ID AUTH0_CLIENT_SECRET; do
+          val=${!v}
+          if [ -z "$val" ]; then
+            echo "::error::The secret for $v is not set."; bad=1
+          elif [[ $val =~ [[:space:]] ]]; then
+            echo "::error::The secret for $v contains a space or newline."; bad=1
+          fi
+        done
+        exit ${bad:-0}
+
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26
