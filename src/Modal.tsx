@@ -8,7 +8,7 @@ type Props = {
 export default function Modal({ content, onHide }: Props) {
   return (
     <>
-      <div className="modal-bg" onClick={onHide} />
+      <div className="modal-bg" />
       <div className="modal">
         <div className="close-button" onClick={onHide}>
           &times;
