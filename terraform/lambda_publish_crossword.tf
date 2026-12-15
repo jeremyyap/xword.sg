@@ -5,8 +5,12 @@ data "archive_file" "lambda_publish_crossword" {
   output_path = "${path.module}/lambda_publish_crossword.zip"
 }
 
-variable "TELEGRAM_BOT_TOKEN" {}
-variable "TELEGRAM_CHAT_ID" {}
+variable "TELEGRAM_BOT_TOKEN" {
+  sensitive = true
+}
+variable "TELEGRAM_CHAT_ID" {
+  sensitive = true
+}
 
 resource "aws_lambda_function" "publish_crossword" {
   filename      = data.archive_file.lambda_publish_crossword.output_path
