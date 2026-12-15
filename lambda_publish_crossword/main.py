@@ -14,13 +14,15 @@ cf = boto3.client('cloudfront')
 
 TELEGRAM_BOT_TOKEN =os.environ.get("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID=os.environ.get("TELEGRAM_CHAT_ID")
-CLOUDFRONT_DISTRIBUTION_ID = os.environ['CLOUDFRONT_DISTRIBUTION_ID']
+CLOUDFRONT_DISTRIBUTION_ID_1 = os.environ['CLOUDFRONT_DISTRIBUTION_ID_1']
+CLOUDFRONT_DISTRIBUTION_ID_2 = os.environ['CLOUDFRONT_DISTRIBUTION_ID_2']
 
 def lambda_handler(event, context):
     logger.info("New files uploaded to the source bucket.")
         
     current_date = datetime.datetime.now()
-    key = "crosswords/{}.json".format(current_date.strftime("%Y-%m-%d"))
+    title = current_date.strftime("%Y-%m-%d")
+    key = "crosswords/{}.json".format(title)
     latest_key = "crosswords/latest.json"
         
     source_bucket = "queue.xword.sg"
@@ -34,7 +36,18 @@ def lambda_handler(event, context):
         logger.info("File copied to the destination bucket successfully!")
 
         response = cf.create_invalidation(
-            DistributionId=CLOUDFRONT_DISTRIBUTION_ID,
+            DistributionId=CLOUDFRONT_DISTRIBUTION_ID_1,
+            InvalidationBatch={
+                'Paths': {
+                    'Quantity': 1,
+                    'Items': ["/{}".format(latest_key)]
+                },
+                'CallerReference': str(time.time()).replace(".", "")
+            }
+        )
+        logger.info("Successfully created invalidation {}".format(response['Invalidation']['Id']))
+        response = cf.create_invalidation(
+            DistributionId=CLOUDFRONT_DISTRIBUTION_ID_2,
             InvalidationBatch={
                 'Paths': {
                     'Quantity': 1,
@@ -50,7 +63,7 @@ def lambda_handler(event, context):
         response = http.request("GET", f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage", fields={
             'chat_id': TELEGRAM_CHAT_ID,
             'parse_mode': 'Markdown',
-            'text': f"New XWord published: [{date_str}](https://xword.sg/?t={key})"
+            'text': f"New XWord published: [{date_str}](https://xword.sg/?t={title})"
         })
         logger.info(response.data)
 

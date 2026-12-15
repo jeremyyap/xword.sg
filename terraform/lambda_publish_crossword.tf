@@ -25,7 +25,8 @@ resource "aws_lambda_function" "publish_crossword" {
 
   environment {
     variables = {
-      CLOUDFRONT_DISTRIBUTION_ID = aws_cloudfront_distribution.www_xword_sg.id
+      CLOUDFRONT_DISTRIBUTION_ID_1 = aws_cloudfront_distribution.www_xword_sg.id
+      CLOUDFRONT_DISTRIBUTION_ID_2 = aws_cloudfront_distribution.xword_sg.id
       TELEGRAM_BOT_TOKEN = var.TELEGRAM_BOT_TOKEN
       TELEGRAM_CHAT_ID = var.TELEGRAM_CHAT_ID
     }
