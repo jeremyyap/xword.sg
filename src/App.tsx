@@ -12,7 +12,7 @@ import useCrosswordData, { type IpuzData } from "./useCrosswordData";
 import useKeydownListener from "./useKeydownListener";
 import Keyboard from "react-simple-keyboard";
 import "react-simple-keyboard/build/css/index.css";
-import useIsMobileBrowser from "./useIsMobileBrowser";
+import useMediaQuery from "./useMediaQuery";
 import Modal from "./Modal";
 import Header from "./Header";
 import DatePicker from "react-datepicker";
@@ -80,6 +80,10 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     },
     [title],
   );
+
+  // Phones and tablets get an on-screen keyboard: there's no text field to
+  // bring up the system one.
+  const hasTouchScreen = useMediaQuery("(pointer: coarse)");
 
   const syncStatus = useServerSync({
     date: title,
@@ -173,7 +177,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
       />
       {syncStatus === "syncing" && "Syncing..."}
       {syncStatus === "login-required" && "Log in again to sync"}
-      {useIsMobileBrowser() && (
+      {hasTouchScreen && (
         <Keyboard
           layout={{
             default: [

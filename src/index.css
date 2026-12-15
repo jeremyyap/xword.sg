@@ -85,7 +85,41 @@ button:focus-visible {
 }
 
 .crossword-grid {
-  user-select: "none";
+  --cell: white;
+  --cell-wall: black;
+  --cell-active: yellow;
+  --cell-active-clue: cyan;
+  --cell-text: black;
+
+  user-select: none;
+
+  .cell {
+    fill: var(--cell);
+    stroke: black;
+    stroke-width: 0.01;
+
+    &.wall {
+      fill: var(--cell-wall);
+    }
+    &.active-cell {
+      fill: var(--cell-active);
+    }
+    &.active-clue {
+      fill: var(--cell-active-clue);
+    }
+  }
+
+  .clue-number,
+  .cell-input {
+    fill: var(--cell-text);
+  }
+  .clue-number {
+    font-size: 0.25px;
+  }
+  .cell-input {
+    font-size: 0.5px;
+  }
+
   height: 800px;
   width: 800px;
   max-height: min(100vw, calc(100vh - 256px));
@@ -213,6 +247,12 @@ button:focus-visible {
 }
 
 @media (prefers-color-scheme: dark) {
+  .crossword-grid {
+    --cell: #555;
+    --cell-active: #6495ed;
+    --cell-active-clue: #0f52ba;
+    --cell-text: white;
+  }
   :root {
     color: rgba(255, 255, 255, 0.87);
     background-color: #242424;

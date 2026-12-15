@@ -27,30 +27,14 @@ export default function CrosswordCell({
   const isWrong = isAutoCheckEnabled && input !== "" && input !== answer;
   const clueNumber = getClueNumber(cellInfo);
   const isWall = cellInfo === "#";
-  let fill = "white";
-
-  const isDarkMode =
-    window.matchMedia &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches;
-  if (isDarkMode) {
-    fill = "#555";
-
-    if (isWall) {
-      fill = "black";
-    } else if (isActiveCell) {
-      fill = "#6495ED";
-    } else if (isActiveClue) {
-      fill = "#0F52BA";
-    }
-  } else {
-    if (isWall) {
-      fill = "black";
-    } else if (isActiveCell) {
-      fill = "yellow";
-    } else if (isActiveClue) {
-      fill = "cyan";
-    }
-  }
+  // Colours, including dark mode, are in index.css.
+  const cellClass = isWall
+    ? "cell wall"
+    : isActiveCell
+      ? "cell active-cell"
+      : isActiveClue
+        ? "cell active-clue"
+        : "cell";
 
   const handleClick = () => onClick({ row, col });
 
@@ -70,21 +54,13 @@ export default function CrosswordCell({
 
   return (
     <g onClick={isWall ? undefined : handleClick}>
-      <rect
-        x={col}
-        y={row}
-        width={1}
-        height={1}
-        fill={fill}
-        stroke="black"
-        strokeWidth={0.01}
-      />
+      <rect x={col} y={row} width={1} height={1} className={cellClass} />
       {clueNumber && (
         <text
           x={col + 0.05}
           y={row + 0.05}
           dominantBaseline="hanging"
-          style={{ fontSize: ".25px", fill: isDarkMode ? "white" : "black" }}
+          className="clue-number"
         >
           {clueNumber}
         </text>
@@ -94,7 +70,7 @@ export default function CrosswordCell({
         y={row + 0.55}
         textAnchor="middle"
         dominantBaseline="middle"
-        style={{ fontSize: ".5px", fill: isDarkMode ? "white" : "black" }}
+        className="cell-input"
       >
         {input}
       </text>
@@ -130,7 +106,7 @@ function getCellDecoration(
           r={0.5}
           fill="none"
           stroke="black"
-          stroke-width={0.01}
+          strokeWidth={0.01}
         />
       );
     }
