@@ -2,7 +2,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.19.0"
+      version = "~> 6.0"
     }
 
     auth0 = {
@@ -94,7 +94,7 @@ resource "aws_s3_object" "dist" {
 
 resource "aws_cloudfront_distribution" "www_xword_sg" {
   origin {
-    domain_name = aws_s3_bucket.www_xword_sg.website_endpoint
+    domain_name = aws_s3_bucket_website_configuration.www_xword_sg.website_endpoint
     origin_id   = "www.xword.sg"
 
     custom_origin_config {
@@ -135,7 +135,7 @@ resource "aws_cloudfront_distribution" "www_xword_sg" {
 
 resource "aws_cloudfront_distribution" "xword_sg" {
   origin {
-    domain_name = aws_s3_bucket.www_xword_sg.website_endpoint
+    domain_name = aws_s3_bucket_website_configuration.www_xword_sg.website_endpoint
     origin_id   = "xword.sg"
 
     custom_origin_config {

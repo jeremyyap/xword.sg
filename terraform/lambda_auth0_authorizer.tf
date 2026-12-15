@@ -14,7 +14,7 @@ resource "aws_lambda_function" "auth0_authorizer" {
 
   source_code_hash = data.archive_file.lambda_auth0_authorizer.output_base64sha256
 
-  runtime = "nodejs16.x"
+  runtime = "nodejs26.x"
 
   environment {
     variables = {
@@ -49,7 +49,7 @@ resource "aws_api_gateway_authorizer" "auth0_authorizer" {
   name                   = "auth0_authorizer"
   rest_api_id            = aws_api_gateway_rest_api.xword_saves_api.id
   authorizer_uri         = aws_lambda_function.auth0_authorizer.invoke_arn
-  identity_validation_expression = "^Bearer [-0-9a-zA-z.]*$"
+  identity_validation_expression = "^Bearer [-0-9a-zA-Z_.]+$"
 }
 
 resource "aws_lambda_permission" "allow_apigateway_to_invoke" {

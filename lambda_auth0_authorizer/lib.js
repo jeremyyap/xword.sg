@@ -1,8 +1,5 @@
-require("dotenv").config({ silent: true });
-
 const jwksClient = require("jwks-rsa");
 const jwt = require("jsonwebtoken");
-const util = require("util");
 
 const getPolicyDocument = (effect, resource) => {
   const policyDocument = {
@@ -31,9 +28,7 @@ const getToken = (params) => {
 
   const match = tokenString.match(/^Bearer (.*)$/);
   if (!match || match.length < 2) {
-    throw new Error(
-      `Invalid Authorization token - ${tokenString} does not match "Bearer .*"`,
-    );
+    throw new Error('Invalid Authorization token - does not match "Bearer .*"');
   }
   return match[1];
 };
@@ -44,7 +39,6 @@ const jwtOptions = {
 };
 
 module.exports.authenticate = (params) => {
-  console.log(params);
   const token = getToken(params);
 
   const decoded = jwt.decode(token, { complete: true });
@@ -52,12 +46,14 @@ module.exports.authenticate = (params) => {
     throw new Error("invalid token");
   }
 
-  const getSigningKey = util.promisify(client.getSigningKey);
-  return getSigningKey(decoded.header.kid)
-    .then((key) => {
-      const signingKey = key.publicKey || key.rsaPublicKey;
-      return jwt.verify(token, signingKey, jwtOptions);
-    })
+  return client
+    .getSigningKey(decoded.header.kid)
+    .then((key) =>
+      jwt.verify(token, key.getPublicKey(), {
+        ...jwtOptions,
+        algorithms: ["RS256"],
+      }),
+    )
     .then((decoded) => ({
       principalId: decoded.sub,
       policyDocument: getPolicyDocument("Allow", params.methodArn),

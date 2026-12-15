@@ -34,7 +34,7 @@ resource "aws_api_gateway_integration" "get_save_integration" {
   http_method             = aws_api_gateway_method.get_save.http_method
   type                    = "AWS"
   integration_http_method = "POST"
-  uri                     = "arn:aws:apigateway:${data.aws_region.current.name}:dynamodb:action/Query"
+  uri                     = "arn:aws:apigateway:${data.aws_region.current.region}:dynamodb:action/Query"
   credentials             = aws_iam_role.apigw.arn
   
   request_templates = {
@@ -98,7 +98,7 @@ resource "aws_api_gateway_integration" "post_save_integration" {
   http_method             = aws_api_gateway_method.post_save.http_method
   type                    = "AWS"
   integration_http_method = "POST"
-  uri                     = "arn:aws:apigateway:${data.aws_region.current.name}:dynamodb:action/PutItem"
+  uri                     = "arn:aws:apigateway:${data.aws_region.current.region}:dynamodb:action/PutItem"
   credentials             = aws_iam_role.apigw.arn
   
   request_templates = {
