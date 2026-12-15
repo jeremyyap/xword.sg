@@ -44,9 +44,14 @@ locals {
   site_url   = "https://${var.domain}"
 
   mime_types = {
-    "html" = "text/html"
-    "css"  = "text/css"
-    "js"   = "text/javascript"
+    "html"  = "text/html"
+    "css"   = "text/css"
+    "js"    = "text/javascript"
+    "json"  = "application/json"
+    "woff2" = "font/woff2"
+    "svg"   = "image/svg+xml"
+    "png"   = "image/png"
+    "ico"   = "image/x-icon"
   }
 }
 
@@ -159,7 +164,7 @@ resource "aws_s3_object" "dist" {
   bucket       = aws_s3_bucket.site.id
   source       = "../dist/${each.value}"
   etag         = filemd5("../dist/${each.value}")
-  content_type = lookup(local.mime_types, split(".", each.value)[1])
+  content_type = lookup(local.mime_types, regex("[^.]+$", each.value), "application/octet-stream")
 }
 
 # The old xword.sg buckets leave Terraform but are not deleted here: delete
