@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useAuth0 } from "@auth0/auth0-react";
 import { fetchSave, prepareSave, type PreparedSave, sendSave } from "./api";
 import { filledCount, type Grid, isGrid } from "./localProgress";
@@ -43,9 +49,8 @@ export default function useServerSync({
   const inFlight = useRef(false);
   const loginRequired = useRef(false);
 
-  latestGrid.current = inputGrid;
-
   useEffect(() => {
+    latestGrid.current = inputGrid;
     if (hasEdited) {
       unsynced.current = true;
     }
@@ -86,9 +91,10 @@ export default function useServerSync({
       return;
     }
     inFlight.current = true;
-    setStatus("syncing");
     try {
-      const server = await fetchSave(await getToken(), date);
+      const accessToken = await getToken();
+      setStatus("syncing");
+      const server = await fetchSave(accessToken, date);
       const serverGrid =
         server && isGrid(server.inputGrid, height, width)
           ? server.inputGrid
@@ -123,14 +129,15 @@ export default function useServerSync({
     }
     inFlight.current = true;
     unsynced.current = false;
-    setStatus("syncing");
     try {
+      const accessToken = await getToken();
+      setStatus("syncing");
       const grid = latestGrid.current;
       const save =
         prepared.current?.grid === grid
           ? prepared.current.save
           : await prepareSave({ inputGrid: grid });
-      await sendSave(await getToken(), date, save);
+      await sendSave(accessToken, date, save);
     } catch {
       unsynced.current = true;
     } finally {
@@ -141,23 +148,24 @@ export default function useServerSync({
     }
   }, [date, getToken]);
 
+  // An effect event: the effects below call the latest load and upload
+  // without restarting the timer when they change.
+  const sync = useEffectEvent(() => (loaded.current ? upload() : load()));
+
   useEffect(() => {
     if (isLoading || !isAuthenticated) {
       return;
     }
-    load();
-    const interval = setInterval(
-      () => (loaded.current ? upload() : load()),
-      SYNC_INTERVAL_MS,
-    );
+    sync();
+    const interval = setInterval(sync, SYNC_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [isLoading, isAuthenticated, load, upload]);
+  }, [isLoading, isAuthenticated]);
 
   useEffect(() => {
     if (completed && hasEdited) {
-      upload();
+      sync();
     }
-  }, [completed, hasEdited, upload]);
+  }, [completed, hasEdited]);
 
   // When the tab is hidden or closed there's no time for async work, so send
   // the prepared body with the last token; it survives the page via keepalive.

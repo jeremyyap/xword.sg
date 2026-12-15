@@ -1,6 +1,6 @@
 import CrosswordGrid from "./CrosswordGrid";
 import { SITE_URL } from "./config";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import type { CellSelection } from "./CrosswordData";
 import {
   getInitialActiveState,
@@ -50,15 +50,22 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
   const [inputGrid, setInputGrid] = useState(
     () => loadLocal(title, height, width) ?? getInitialState(height, width),
   );
-  const [completed, setCompleted] = useState(false);
   const [selection, setSelection] = useState(getInitialActiveState(puzzleGrid));
-  const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false);
+  const [isCompleteModalDismissed, setIsCompleteModalDismissed] =
+    useState(false);
   const [isAutoCheckEnabled, setIsAutoCheckEnabled] = useState(false);
   const [isDatepickerOpen, setIsDatepickerOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
   // isDirty: the player has changed the grid in this session.
+  const completed = useMemo(
+    () => checkGrid(inputGrid, solutionGrid),
+    [inputGrid, solutionGrid],
+  );
+  // Congratulate only when the solve happens in this session.
+  const isCompleteModalOpen = completed && isDirty && !isCompleteModalDismissed;
+
   useEffect(() => {
     if (isDirty) {
       saveLocal(title, inputGrid);
@@ -127,15 +134,6 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     selection,
     setSelection,
   );
-
-  useEffect(() => {
-    if (checkGrid(inputGrid, solutionGrid)) {
-      if (!completed && isDirty) {
-        setIsCompleteModalOpen(true);
-      }
-      setCompleted(true);
-    }
-  }, [completed, isDirty, inputGrid, solutionGrid]);
 
   const toggleAutoCheck = useCallback(
     () => setIsAutoCheckEnabled((enabled) => !enabled),
@@ -208,7 +206,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
               </p>
             </>
           }
-          onHide={() => setIsCompleteModalOpen(false)}
+          onHide={() => setIsCompleteModalDismissed(true)}
         />
       )}
       {isDatepickerOpen && (

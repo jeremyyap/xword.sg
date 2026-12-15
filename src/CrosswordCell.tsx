@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from "react";
+import type { JSX } from "react";
 import type { CellData } from "./CrosswordData";
 
 type Props = {
@@ -24,22 +24,10 @@ export default function CrosswordCell({
   isAutoCheckEnabled,
   onClick,
 }: Props) {
-  const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+  const isWrong = isAutoCheckEnabled && input !== "" && input !== answer;
   const clueNumber = getClueNumber(cellInfo);
   const isWall = cellInfo === "#";
   let fill = "white";
-
-  useEffect(() => {
-    if (isAutoCheckEnabled) {
-      if (input === "") {
-        setIsCorrect(null);
-      } else {
-        setIsCorrect(input === answer);
-      }
-    } else {
-      setIsCorrect(null);
-    }
-  }, [input, answer, isAutoCheckEnabled]);
 
   const isDarkMode =
     window.matchMedia &&
@@ -110,7 +98,7 @@ export default function CrosswordCell({
       >
         {input}
       </text>
-      {isCorrect === false && cross}
+      {isWrong && cross}
       {getCellDecoration(cellInfo, row, col)}
     </g>
   );
