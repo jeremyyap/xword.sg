@@ -41,7 +41,26 @@ jeremyyap.github.io repo.
 
 ## Deploying
 
-Terraform uploads the built site from `dist/`, so build first:
+Pushing to `main` deploys through GitHub Actions
+(`.github/workflows/deploy.yml`):
+
+1. The **plan** job lints and builds the site, then runs `terraform plan`
+   and shows the plan in the run's summary. Pull requests stop here.
+2. The **deploy** job waits for approval of the `production` environment,
+   re-plans, checks the plan still matches the reviewed one, applies it and
+   refreshes CloudFront. It is skipped when there is nothing to change.
+
+The workflow signs in to AWS with GitHub's OIDC tokens and the roles in
+`terraform/github.tf`, so no AWS keys are stored in GitHub. It needs these
+repository settings:
+
+- Variables `AWS_PLAN_ROLE_ARN` and `AWS_DEPLOY_ROLE_ARN`, from
+  `terraform output`.
+- Secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ALERT_EMAIL`,
+  `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_CLIENT_SECRET`.
+
+To deploy from your own machine instead, build first, since Terraform
+uploads the site from `dist/`:
 
 ```bash
 npm run build
@@ -51,7 +70,9 @@ make apply
 
 `make` loads `.env`, which holds the Terraform variables that stay out of
 this repo: `TF_VAR_TELEGRAM_BOT_TOKEN`, `TF_VAR_TELEGRAM_CHAT_ID` and
-`TF_VAR_ALERT_EMAIL` (for the $1 monthly budget alert).
+`TF_VAR_ALERT_EMAIL` (for the $1 monthly budget alert). The Auth0 provider
+reads `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_CLIENT_SECRET` from the
+environment.
 
 ## Publishing puzzles
 

@@ -1,0 +1,110 @@
+# Pull requests: build and show the Terraform plan.
+# Pushes to main: build and show the plan, then, once Jeremy approves the
+# "production" environment, apply that same plan and refresh CloudFront.
+name: Deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One run at a time per branch; never cancel a deploy halfway through.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-1
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+  TF_VAR_TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+  TF_VAR_TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+  TF_VAR_ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+  AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
+  AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+  AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      digest: ${{ steps.plan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform plan
+        id: plan
+        working-directory: terraform
+        run: |
+          terraform init
+          set +e
+          terraform plan -lock-timeout=5m -detailed-exitcode -out=tfplan
+          code=$?
+          set -e
+          [ "$code" = 1 ] && exit 1
+          echo "changes=$([ "$code" = 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # A fingerprint of the planned changes, so the deploy job can check
+          # it applies exactly what was reviewed here. (The plan file holds
+          # secrets, so it is never uploaded.)
+          echo "digest=$(terraform show -json tfplan | jq -cS .resource_changes | sha256sum | cut -c1-64)" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Terraform plan'
+            echo '```'
+            terraform show -no-color tfplan | grep -E '^\s*[-+~#]|^Plan:|^No changes' || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: plan
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.plan.outputs.changes == 'true'
+    runs-on: ubuntu-latest
+    # Requires Jeremy's approval; only this environment can assume the
+    # deploy role (terraform/github.tf).
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Apply the reviewed plan
+        working-directory: terraform
+        env:
+          REVIEWED: ${{ needs.plan.outputs.digest }}
+        run: |
+          terraform init
+          terraform plan -lock-timeout=5m -out=tfplan > /dev/null
+          digest=$(terraform show -json tfplan | jq -cS .resource_changes | sha256sum | cut -c1-64)
+          if [ "$digest" != "$REVIEWED" ]; then
+            echo "::error::The plan changed since it was reviewed. Re-run the workflow to review the new plan."
+            exit 1
+          fi
+          terraform apply -lock-timeout=5m tfplan
+
+      - name: Refresh CloudFront
+        working-directory: terraform
+        run: |
+          id=$(terraform output -raw distribution_id)
+          inv=$(aws cloudfront create-invalidation --distribution-id "$id" --paths / /index.html --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$id" --id "$inv"
+          echo "Live: $(curl -s https://xword.jeremyy.dev/ | grep -o 'assets/index-[^"]*\.js')" >> "$GITHUB_STEP_SUMMARY"
