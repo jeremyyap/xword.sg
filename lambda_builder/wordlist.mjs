@@ -65,3 +65,20 @@ export function applyChanges(entries, changes) {
   }
   return entries;
 }
+
+// Applies changes to the stored list, re-reading and retrying if someone
+// else saved in between, so neither save loses the other's changes.
+// Returns the new number of words, or null if there's no list yet.
+export async function saveChanges(store, changes, attempts = 3) {
+  for (let attempt = 1; ; attempt++) {
+    const current = await store.read();
+    if (!current) return null;
+    const entries = applyChanges(parseWordList(current.text), changes);
+    try {
+      await store.write(serializeWordList(entries), current.etag);
+      return entries.size;
+    } catch (err) {
+      if (err.name !== "PreconditionFailed" || attempt >= attempts) throw err;
+    }
+  }
+}

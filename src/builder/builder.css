@@ -710,9 +710,12 @@
   }
 }
 
-/* Word list dialog */
+/* Word list dialog: wider than the usual dialog, for the score columns. */
+.modal:has(.wordlist) {
+  width: min(90vw, 640px);
+}
+
 .wordlist {
-  width: min(560px, 80vw);
   text-align: left;
 }
 
@@ -754,6 +757,18 @@
   }
 }
 
+/* On a phone, the word and its score box share the row with Remove; the
+   score's label (clean, fine…) goes. */
+@media (max-width: 520px) {
+  .wordlist-results li {
+    grid-template-columns: 1fr 64px auto;
+
+    .fill-date {
+      display: none;
+    }
+  }
+}
+
 .wordlist-word {
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -765,6 +780,23 @@
   flex-wrap: wrap;
   gap: 8px;
   margin: 8px 0;
+}
+
+.wordlist-versions ul {
+  max-height: 30vh;
+  margin: 0 0 8px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--canvas);
+  }
 }
 
 /* A fill being browsed: its letters show faintly in the empty squares. */

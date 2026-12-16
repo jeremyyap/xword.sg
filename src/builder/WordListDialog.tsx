@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import Modal from "../Modal";
+import { ApiError, type BuilderApi, type WordListVersion } from "./api";
 import type { WordList } from "./useWordList";
 import { DEFAULT_NEW_SCORE, scoreLabel } from "./words";
 
@@ -18,12 +19,18 @@ const when = (iso: string | null) =>
 
 // Search, rescore, add and remove words; save, download or restore.
 export default function WordListDialog({
+  api,
   words,
   onHide,
 }: {
+  api: BuilderApi;
   words: WordList;
   onHide: () => void;
 }) {
+  // Earlier saved versions, once asked for.
+  const [versions, setVersions] = useState<
+    WordListVersion[] | "loading" | string | null
+  >(null);
   const [query, setQuery] = useState("");
   const term = query.toUpperCase().replace(/[^A-Z?.]/g, "");
   const { index, version } = words;
@@ -54,13 +61,25 @@ export default function WordListDialog({
     index !== null &&
     index.score(term) === undefined;
 
-  const restore = () => {
+  const showVersions = () => {
+    setVersions("loading");
+    api.wordListVersions().then(
+      (result) => setVersions(result.versions),
+      (e) =>
+        setVersions(
+          e instanceof ApiError ? e.message : "Couldn't load earlier versions.",
+        ),
+    );
+  };
+
+  const restore = async (version: WordListVersion) => {
     if (
       confirm(
-        `Replace your word list with the backup from ${when(words.state?.backupAt ?? null)}? Changes since then are lost${words.pending.size ? ", including unsaved ones" : ""}.`,
+        `Go back to the word list as saved ${when(version.savedAt)}? Changes since then are undone${words.pending.size ? ", including unsaved ones" : ""}. The current list stays in the history, so you can switch back.`,
       )
     ) {
-      words.restore();
+      await words.restore(version.id);
+      setVersions(null);
     }
   };
 
@@ -156,20 +175,49 @@ export default function WordListDialog({
           <button
             type="button"
             className="plain-button builder-tool"
-            disabled={!words.state?.backupAt}
-            onClick={restore}
+            aria-expanded={versions !== null}
+            onClick={() =>
+              versions === null ? showVersions() : setVersions(null)
+            }
           >
-            Restore backup
+            Earlier versions
           </button>
         </div>
-        <p className="builder-note">
-          Saving overwrites the list. A backup is kept from before the first
-          save each day
-          {words.state?.backupAt
-            ? `; the current one is from ${when(words.state.backupAt)}`
-            : ""}
-          .
-        </p>
+        {versions === null ? (
+          <p className="builder-note">
+            Each save keeps the version it replaced; the last 30 can be
+            restored.
+          </p>
+        ) : versions === "loading" ? (
+          <p className="builder-note">Loading earlier versions…</p>
+        ) : typeof versions === "string" ? (
+          <p className="builder-error">{versions}</p>
+        ) : (
+          <section className="wordlist-versions" aria-label="Earlier versions">
+            <p className="builder-note">
+              Each save keeps the version it replaced; the last 30 are listed.
+              Restoring is a save too, so it can be undone here.
+            </p>
+            <ul>
+              {versions.map((v) => (
+                <li key={v.id}>
+                  <span>{when(v.savedAt)}</span>
+                  {v.current ? (
+                    <span className="builder-note">current</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="plain-button builder-tool"
+                      onClick={() => restore(v)}
+                    >
+                      Restore
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </Modal>
   );

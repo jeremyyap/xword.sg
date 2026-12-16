@@ -110,6 +110,48 @@ resource "aws_s3_bucket" "queue" {
   bucket = "queue.${var.domain}"
 }
 
+# Every write keeps the previous copy, so the word list and queued puzzles
+# can be restored after a bad save. The lifecycle rules below bound how many.
+resource "aws_s3_bucket_versioning" "queue" {
+  bucket = aws_s3_bucket.queue.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "queue" {
+  bucket     = aws_s3_bucket.queue.id
+  depends_on = [aws_s3_bucket_versioning.queue]
+
+  # The builder offers the last 30 versions of the word list to restore.
+  rule {
+    id     = "wordlist-versions"
+    status = "Enabled"
+    filter {
+      prefix = "wordlist/"
+    }
+    noncurrent_version_expiration {
+      noncurrent_days           = 1
+      newer_noncurrent_versions = 30
+    }
+  }
+
+  # Overwritten or removed puzzles can be recovered for 30 days.
+  rule {
+    id     = "puzzle-versions"
+    status = "Enabled"
+    filter {
+      prefix = "crosswords/"
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+    expiration {
+      expired_object_delete_marker = true
+    }
+  }
+}
+
 resource "aws_s3_bucket_public_access_block" "queue" {
   bucket                  = aws_s3_bucket.queue.id
   block_public_acls       = true

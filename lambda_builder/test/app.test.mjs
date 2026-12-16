@@ -30,53 +30,55 @@ const puzzle = (date, letters = "CATAREDYE") => ({
   },
 });
 
-// A fake word list store: current and backup copies with modified times.
-function fakeWordList(text, { backupAt = null, clock }) {
+// A fake versioned word list store: every write keeps the copy it replaced.
+function fakeWordList(text, { clock }) {
   const state = {
-    current:
+    // oldest first; the last one is current
+    versions:
       text === null
-        ? null
-        : { text, at: new Date("2027-01-01T00:00:00Z"), etag: "e0" },
-    backup: backupAt
-      ? { text: "OLD;50\n", at: new Date(backupAt), etag: "b" }
-      : null,
+        ? []
+        : [{ id: "v0", text, at: new Date("2027-01-01T00:00:00Z") }],
     writes: 0,
     conflicts: 0,
+    get current() {
+      return this.versions.at(-1) ?? null;
+    },
   };
-  let version = 0;
+  let next = 0;
+  const add = (text) =>
+    state.versions.push({ id: `v${++next}`, text, at: clock() });
   return {
     state,
     read: async () =>
       state.current
-        ? { text: state.current.text, etag: state.current.etag }
+        ? { text: state.current.text, etag: state.current.id }
         : null,
     async write(text, etag) {
       if (state.conflicts > 0) {
         state.conflicts--;
-        // someone else saved first
-        state.current = { ...state.current, etag: `x${++version}` };
-        throw Object.assign(new Error("changed"), {
-          name: "PreconditionFailed",
-        });
+        add(state.current.text); // someone else saved first
       }
-      if (etag !== state.current.etag) {
+      if (etag !== state.current.id) {
         throw Object.assign(new Error("changed"), {
           name: "PreconditionFailed",
         });
       }
       state.writes++;
-      state.current = { text, at: clock(), etag: `e${++version}` };
+      add(text);
     },
-    info: async () => ({
-      updatedAt: state.current?.at ?? null,
-      backupAt: state.backup?.at ?? null,
-    }),
-    async backup() {
-      state.backup = { ...state.current, at: clock() };
-    },
-    async restore() {
-      if (!state.backup) return false;
-      state.current = { ...state.backup, at: clock(), etag: `e${++version}` };
+    info: async () => ({ updatedAt: state.current?.at ?? null }),
+    versions: async () =>
+      state.versions
+        .map((v, i) => ({
+          id: v.id,
+          savedAt: v.at,
+          current: i === state.versions.length - 1,
+        }))
+        .reverse(),
+    async restore(id) {
+      const version = state.versions.find((v) => v.id === id);
+      if (!version) return false;
+      add(version.text);
       return true;
     },
     url: async () => "https://signed.example/wordlist",
@@ -88,12 +90,11 @@ function setup({
   queue = {},
   now = "2027-01-10T05:00:00Z",
   words = "ABC;50\nKIASU;50\nCOLOR;30\n",
-  backupAt = null,
 } = {}) {
   const buckets = { site: { ...site }, queue: { ...queue } };
   const invalidated = [];
   const clock = () => new Date(now);
-  const wordlist = fakeWordList(words, { backupAt, clock });
+  const wordlist = fakeWordList(words, { clock });
   const store = {
     list: async (b) => Object.keys(buckets[b]),
     get: async (b, k) => buckets[b][k] ?? null,
@@ -345,7 +346,6 @@ test("hands out a signed link to the word list", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.url, "https://signed.example/wordlist");
   assert.equal(res.body.updatedAt, "2027-01-01T00:00:00.000Z");
-  assert.equal(res.body.backupAt, null);
   assert.equal(
     (await call("GET", "/api/builder/wordlist", undefined, "other")).status,
     403,
@@ -354,8 +354,8 @@ test("hands out a signed link to the word list", async () => {
   assert.equal((await empty.call("GET", "/api/builder/wordlist")).status, 404);
 });
 
-test("saves word list changes, backing up before the day's first", async () => {
-  const { call, wordlist } = setup({ backupAt: "2027-01-09T10:00:00Z" });
+test("saves word list changes, keeping the version before", async () => {
+  const { call, wordlist } = setup();
   const res = await call("POST", "/api/builder/wordlist/changes", {
     changes: [
       { word: "HDB", score: 50 },
@@ -365,35 +365,9 @@ test("saves word list changes, backing up before the day's first", async () => {
   });
   assert.equal(res.status, 200);
   assert.equal(res.body.count, 3);
+  assert.equal(res.body.updatedAt, "2027-01-10T05:00:00.000Z");
   assert.equal(wordlist.current.text, "COLOR;0\nHDB;50\nKIASU;50\n");
-  // The backup is the list as it was before today's first change.
-  assert.equal(wordlist.backup.text, "ABC;50\nKIASU;50\nCOLOR;30\n");
-  assert.equal(res.body.backupAt, "2027-01-10T05:00:00.000Z");
-
-  // A second change the same day leaves the backup alone.
-  await call("POST", "/api/builder/wordlist/changes", {
-    changes: [{ word: "LAH", score: 55 }],
-  });
-  assert.equal(wordlist.backup.text, "ABC;50\nKIASU;50\nCOLOR;30\n");
-  assert.match(wordlist.current.text, /LAH;55/);
-});
-
-test("the backup day turns over at midnight in Singapore", async () => {
-  // 15:59 UTC is 23:59 in Singapore, so a backup at 10:00 UTC is the same day
-  let t = setup({
-    now: "2027-01-10T15:59:00Z",
-    backupAt: "2027-01-10T01:00:00Z",
-  });
-  await t.call("POST", "/api/builder/wordlist/changes", {
-    changes: [{ word: "A", score: 50 }],
-  });
-  assert.equal(t.wordlist.backup.text, "OLD;50\n");
-  // 16:00 UTC is midnight in Singapore: a new day, so a new backup
-  t = setup({ now: "2027-01-10T16:00:00Z", backupAt: "2027-01-10T01:00:00Z" });
-  await t.call("POST", "/api/builder/wordlist/changes", {
-    changes: [{ word: "A", score: 50 }],
-  });
-  assert.equal(t.wordlist.backup.text, "ABC;50\nKIASU;50\nCOLOR;30\n");
+  assert.equal(wordlist.versions[0].text, "ABC;50\nKIASU;50\nCOLOR;30\n");
 });
 
 test("retries when the list changed underneath, without losing changes", async () => {
@@ -430,16 +404,42 @@ test("rejects bad word list changes", async () => {
   assert.equal(wordlist.writes, 0);
 });
 
-test("restores the backup", async () => {
-  const none = setup();
+test("lists versions and restores an earlier one", async () => {
+  const { call, wordlist } = setup();
+  await call("POST", "/api/builder/wordlist/changes", {
+    changes: [{ word: "HDB", score: 50 }],
+  });
+  const listed = await call("GET", "/api/builder/wordlist/versions");
+  assert.deepEqual(listed.body.versions, [
+    { id: "v1", savedAt: "2027-01-10T05:00:00.000Z", current: true },
+    { id: "v0", savedAt: "2027-01-01T00:00:00.000Z", current: false },
+  ]);
+
+  const res = await call("POST", "/api/builder/wordlist/restore", {
+    versionId: "v0",
+  });
+  assert.deepEqual([res.status, res.body.count], [200, 3]);
+  assert.equal(wordlist.current.text, "ABC;50\nKIASU;50\nCOLOR;30\n");
+  // Restoring is a save too, so it can be undone.
+  assert.equal(wordlist.versions.length, 3);
+  assert.match(wordlist.versions[1].text, /HDB;50/);
+
+  // Only versions on offer: not the current one, nor made-up IDs.
+  for (const body of [
+    { versionId: "v2" },
+    { versionId: "v9" },
+    {},
+    undefined,
+  ]) {
+    const bad = await call("POST", "/api/builder/wordlist/restore", body);
+    assert.equal(bad.status, 404, JSON.stringify(body));
+  }
+  assert.equal(wordlist.versions.length, 3);
   assert.equal(
-    (await none.call("POST", "/api/builder/wordlist/restore")).status,
-    404,
+    (await call("GET", "/api/builder/wordlist/versions", undefined, "other"))
+      .status,
+    403,
   );
-  const { call, wordlist } = setup({ backupAt: "2027-01-09T10:00:00Z" });
-  const res = await call("POST", "/api/builder/wordlist/restore");
-  assert.deepEqual([res.status, res.body.count], [200, 1]);
-  assert.equal(wordlist.current.text, "OLD;50\n");
 });
 
 test("collects past clues by answer, newest first", async () => {

@@ -978,7 +978,11 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
         />
       )}
       {dialog === "words" && (
-        <WordListDialog words={words} onHide={() => setDialog(null)} />
+        <WordListDialog
+          api={api}
+          words={words}
+          onHide={() => setDialog(null)}
+        />
       )}
     </div>
   );

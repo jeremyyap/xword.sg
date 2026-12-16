@@ -105,7 +105,7 @@ up to 15x15:
   - each answer's score, to change, and its past clues, to reuse;
   - the grid's answers that aren't in the list.
 - **Word list:** search it (`K?A?U` for patterns), rescore, add and remove
-  words, then save. Also download it, or restore its backup.
+  words, then save. Also download it, or restore an earlier version.
 
 Drafts are kept in the browser until saved. A CloudFront function
 (`terraform/functions/pages.js`) serves `/builder/` from its
@@ -120,9 +120,23 @@ The word list is private. It lives in the queue bucket as
 `wordlist/current.dict` (gzipped, one `WORD;score` per line) and never in
 this repo; the builder downloads it through a short-lived signed link.
 Scores run 0 to 100: 50 and up are clean, 40s are fine, lower ones aren't
-suggested, and 0 means never. Saving overwrites it, and there's no history:
-the API keeps one backup, `wordlist/backup.dict`, from before the first
-save each day (Singapore time).
+suggested, and 0 means never. The queue bucket is versioned: each save keeps
+the version it replaced, the last 30 are kept, and Word list > Earlier
+versions restores any of them (old copies of queued puzzles are kept for 30
+days).
+
+From your own machine, with your AWS credentials, `lambda_builder/cli.mjs`
+pulls the list to `~/wordlists/xwordsg.dict` (where `scripts/grid.ts` reads
+it) and pushes a file of changes, one `WORD;score` or `WORD;remove` per
+line with an optional `# reason`. Push shows what would change and saves
+only with `--yes`; like the builder, it changes only the words named and
+won't overwrite a save made in between.
+
+```sh
+node lambda_builder/cli.mjs pull
+node lambda_builder/cli.mjs push changes.txt          # preview
+node lambda_builder/cli.mjs push changes.txt --yes    # save
+```
 
 `scripts/grid.ts` runs the same fill solver in a terminal, against the local
 copy of the list (`~/wordlists/xwordsg.dict`, or `--words`): check a grid,

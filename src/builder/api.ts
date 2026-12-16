@@ -9,10 +9,8 @@ export type PuzzleStatus = "published" | "queued";
 export type ScheduledPuzzle = { date: string; status: PuzzleStatus };
 export type Schedule = { puzzles: ScheduledPuzzle[]; firstOpenDate: string };
 export type PastClue = { date: string; clue: string };
-export type WordListState = {
-  updatedAt: string | null;
-  backupAt: string | null;
-};
+export type WordListState = { updatedAt: string | null };
+export type WordListVersion = { id: string; savedAt: string; current: boolean };
 export type WordChange =
   { word: string; score: number } | { word: string; remove: true };
 
@@ -99,11 +97,13 @@ export function useBuilderApi() {
           "/wordlist/changes",
           { changes },
         ),
-      restoreWords: () =>
+      wordListVersions: () =>
+        request<{ versions: WordListVersion[] }>("GET", "/wordlist/versions"),
+      restoreWords: (versionId: string) =>
         request<WordListState & { count: number }>(
           "POST",
           "/wordlist/restore",
-          {},
+          { versionId },
         ),
     };
   }, [getAccessTokenSilently]);

@@ -17,8 +17,10 @@
 //                 ~/wordlists/xwordsg.dict)
 //
 // The word list is read from your machine and never from this repository.
+// To get the current list from S3, or save changes to it, see
+// lambda_builder/cli.mjs.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { autofill, listFills, type FillSlot } from "../src/builder/autofill.ts";
@@ -62,6 +64,15 @@ const wordsPath =
   process.env.XWORDSG_WORDS ??
   `${homedir()}/wordlists/xwordsg.dict`;
 const index = WordIndex.fromText(readFileSync(wordsPath, "utf8"), minScore);
+
+// Saves in the builder go to S3, not to this copy.
+const ageDays = (Date.now() - statSync(wordsPath).mtimeMs) / 86_400_000;
+if (ageDays > 1) {
+  console.error(
+    `(The local word list is ${Math.floor(ageDays)} days old: ` +
+      "node lambda_builder/cli.mjs pull gets the current one.)",
+  );
+}
 
 function parseGrid(text: string | undefined): Cell[][] {
   if (!text) usage();

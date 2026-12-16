@@ -115,7 +115,7 @@ export function useWordList(api: BuilderApi) {
     try {
       for (let i = 0; i < changes.length; i += BATCH) {
         const result = await api.changeWords(changes.slice(i, i + BATCH));
-        setState({ updatedAt: result.updatedAt, backupAt: result.backupAt });
+        setState({ updatedAt: result.updatedAt });
         // Drop what's saved, keeping anything edited meanwhile.
         const saved = changes.slice(i, i + BATCH);
         setPending((current) => {
@@ -136,18 +136,22 @@ export function useWordList(api: BuilderApi) {
     }
   }, [api, pending]);
 
-  const restore = useCallback(async () => {
-    setError(null);
-    try {
-      await api.restoreWords();
-      setStatus("loading");
-      await load();
-    } catch (e) {
-      setError(
-        e instanceof ApiError ? e.message : "Restoring the backup failed.",
-      );
-    }
-  }, [api, load]);
+  // Makes an earlier saved version current (see WordListDialog).
+  const restore = useCallback(
+    async (versionId: string) => {
+      setError(null);
+      try {
+        await api.restoreWords(versionId);
+        setStatus("loading");
+        await load();
+      } catch (e) {
+        setError(
+          e instanceof ApiError ? e.message : "Restoring that version failed.",
+        );
+      }
+    },
+    [api, load],
+  );
 
   const download = useCallback(() => {
     if (!index) return;

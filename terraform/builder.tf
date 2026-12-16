@@ -13,7 +13,7 @@ data "archive_file" "lambda_builder" {
   type        = "zip"
   source_dir  = "${path.module}/../lambda_builder"
   output_path = "${path.module}/lambda_builder.zip"
-  excludes    = ["test"]
+  excludes    = ["test", "cli.mjs"]
 }
 
 resource "aws_iam_role" "builder" {
@@ -48,11 +48,21 @@ resource "aws_iam_role_policy" "builder" {
         Resource = "${aws_s3_bucket.queue.arn}/crosswords/*"
       },
       {
-        # The private word list and its one backup; no deleting.
+        # The private word list and its earlier versions (the bucket keeps
+        # them); no deleting.
         Sid      = "WordList"
         Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:PutObject"]
+        Action   = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"]
         Resource = "${aws_s3_bucket.queue.arn}/wordlist/*"
+      },
+      {
+        Sid      = "WordListVersions"
+        Effect   = "Allow"
+        Action   = "s3:ListBucketVersions"
+        Resource = aws_s3_bucket.queue.arn
+        Condition = {
+          StringLike = { "s3:prefix" = "wordlist/*" }
+        }
       },
       {
         # Published puzzles can be edited but not removed; the site's own

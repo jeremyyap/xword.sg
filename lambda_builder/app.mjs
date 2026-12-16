@@ -7,9 +7,10 @@
 //   DELETE /api/builder/puzzles/DATE          (queued puzzles only)
 //   POST   /api/builder/puzzles/DATE/move     <- { to: DATE } (queued only)
 //   GET    /api/builder/clues                 -> { clues: { ANSWER: [{ date, clue }] } }
-//   GET    /api/builder/wordlist              -> { url, updatedAt, backupAt }
+//   GET    /api/builder/wordlist              -> { url, updatedAt }
+//   GET    /api/builder/wordlist/versions     -> { versions: [{ id, savedAt, current }] }
 //   POST   /api/builder/wordlist/changes      <- { changes: [...] } -> { updatedAt, count }
-//   POST   /api/builder/wordlist/restore      -> { updatedAt, count }
+//   POST   /api/builder/wordlist/restore      <- { versionId } -> { updatedAt, count }
 //
 // "published" puzzles are live on the site; "queued" ones wait in the queue
 // bucket for the publish Lambda (10am Singapore time on their date). Saving
@@ -18,9 +19,9 @@
 // there are no backups.
 //
 // The word list is private (in the queue bucket), so the builder downloads
-// it through a short-lived signed link. Changes come in batches and
-// overwrite it; the only safety net is one backup, refreshed before the
-// first change of each day (Singapore time), which can be restored.
+// it through a short-lived signed link. Changes come in batches; the bucket
+// keeps the versions each save replaces (the last 30), and any of them can
+// be restored.
 //
 // Only Auth0 accounts listed in ADMINS may use it, except /me, which tells
 // any logged-in account its ID (to add to ADMINS).
@@ -30,12 +31,7 @@
 
 import { cluesOf } from "./clues.mjs";
 import { validatePuzzle } from "./validate.mjs";
-import {
-  applyChanges,
-  checkChanges,
-  parseWordList,
-  serializeWordList,
-} from "./wordlist.mjs";
+import { checkChanges, parseWordList, saveChanges } from "./wordlist.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const DATE = String.raw`\d{4}-\d{2}-\d{2}`;
@@ -50,10 +46,6 @@ const json = (statusCode, body) => ({
   headers: { "content-type": "application/json", "cache-control": "no-store" },
   body: JSON.stringify(body),
 });
-
-// The day in Singapore (UTC+8), for the daily word list backup.
-const singaporeDay = (date) =>
-  new Date(date.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
 const isRealDate = (date) => {
   const d = new Date(`${date}T00:00:00Z`);
@@ -91,9 +83,9 @@ function readJson(event) {
  * @param {(paths: string[]) => Promise<void>} deps.invalidate
  * @param {{ read(): Promise<{ text: string, etag: string }|null>,
  *           write(text: string, etag: string|null): Promise<void>,
- *           info(): Promise<{ updatedAt: Date|null, backupAt: Date|null }>,
- *           backup(): Promise<void>,
- *           restore(): Promise<boolean>,
+ *           info(): Promise<{ updatedAt: Date|null }>,
+ *           versions(): Promise<{ id: string, savedAt: Date, current: boolean }[]>,
+ *           restore(versionId: string): Promise<boolean>,
  *           url(): Promise<string> }} deps.wordlist
  *   write rejects with err.name "PreconditionFailed" if the list changed
  *   since it was read (etag), so concurrent saves don't lose changes.
@@ -131,31 +123,9 @@ export function createHandler({
   };
 
   const wordlistState = async () => {
-    const { updatedAt, backupAt } = await wordlist.info();
-    return {
-      updatedAt: updatedAt?.toISOString() ?? null,
-      backupAt: backupAt?.toISOString() ?? null,
-    };
+    const { updatedAt } = await wordlist.info();
+    return { updatedAt: updatedAt?.toISOString() ?? null };
   };
-
-  async function changeWordList(changes) {
-    const { backupAt } = await wordlist.info();
-    for (let attempt = 1; ; attempt++) {
-      const current = await wordlist.read();
-      if (!current) return json(404, { error: "There's no word list yet." });
-      // Keep the list as it was before today's first change.
-      if (!backupAt || singaporeDay(backupAt) < singaporeDay(now())) {
-        if (attempt === 1) await wordlist.backup();
-      }
-      const entries = applyChanges(parseWordList(current.text), changes);
-      try {
-        await wordlist.write(serializeWordList(entries), current.etag);
-        return json(200, { ...(await wordlistState()), count: entries.size });
-      } catch (err) {
-        if (err.name !== "PreconditionFailed" || attempt >= 3) throw err;
-      }
-    }
-  }
 
   return async function handler(event) {
     const method = event.requestContext?.http?.method;
@@ -240,12 +210,36 @@ export function createHandler({
             errors: problems,
           });
         }
-        return await changeWordList(changes);
+        const count = await saveChanges(wordlist, changes);
+        if (count === null) {
+          return json(404, { error: "There's no word list yet." });
+        }
+        return json(200, { ...(await wordlistState()), count });
+      }
+
+      if (path === "/api/builder/wordlist/versions" && method === "GET") {
+        const versions = await wordlist.versions();
+        return json(200, {
+          versions: versions.map((v) => ({
+            id: v.id,
+            savedAt: v.savedAt.toISOString(),
+            current: v.current,
+          })),
+        });
       }
 
       if (path === "/api/builder/wordlist/restore" && method === "POST") {
-        if (!(await wordlist.restore())) {
-          return json(404, { error: "There's no backup to restore." });
+        const body = readJson(event);
+        const versionId = body.value?.versionId;
+        // Only versions the builder offers, not any ID at all.
+        const known = (await wordlist.versions()).some(
+          (v) => v.id === versionId && !v.current,
+        );
+        if (body.invalid || typeof versionId !== "string" || !known) {
+          return json(404, { error: "That version can't be restored." });
+        }
+        if (!(await wordlist.restore(versionId))) {
+          return json(404, { error: "That version can't be restored." });
         }
         const current = await wordlist.read();
         return json(200, {
