@@ -330,11 +330,16 @@ export type WordList = ReturnType<typeof useWordList>;
 // Every clue used so far, by answer (editors only: none for the public).
 export function usePastClues(api: BuilderApi | null) {
   const [clues, setClues] = useState<Record<string, PastClue[]> | null>(null);
+  // The public has no past puzzles to check: clues stay null, so nothing
+  // about repeats is shown.
   const reload = useCallback(
     () =>
-      (api ? api.clues() : Promise.resolve({ clues: {} }))
-        .then((result) => setClues(result.clues))
-        .catch(() => setClues((current) => current ?? {})),
+      api
+        ? api
+            .clues()
+            .then((result) => setClues(result.clues))
+            .catch(() => setClues((current) => current ?? {}))
+        : Promise.resolve(),
     [api],
   );
   useEffect(() => {
