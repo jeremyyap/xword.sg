@@ -12,6 +12,7 @@ export type WorkerRequest =
       grid: string[][];
       slots: FillSlot[];
       minScore: number;
+      avoid?: string[];
     };
 
 let scores = new Map<string, number>();
@@ -47,6 +48,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       indexFor(message.minScore),
       message.grid,
       message.slots,
+      { avoid: new Set(message.avoid ?? []) },
     );
     self.postMessage({ id: message.id, result });
   }

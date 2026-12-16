@@ -6,6 +6,8 @@ type Props = {
   numbering: Numbering;
   selection: CellSelection;
   activeSlot: Slot | null;
+  // Letters to show faintly in empty squares (a fill being browsed).
+  preview?: string[][] | null;
   onCellClick: (row: number, col: number) => void;
 };
 
@@ -16,6 +18,7 @@ export default function EditorGrid({
   numbering,
   selection,
   activeSlot,
+  preview,
   onCellClick,
 }: Props) {
   const { width, height, cells } = draft;
@@ -65,9 +68,13 @@ export default function EditorGrid({
                 y={row + 0.55}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                className="cell-input"
+                className={
+                  !cell.letter && preview?.[row]?.[col]
+                    ? "cell-input preview-letter"
+                    : "cell-input"
+                }
               >
-                {cell.letter}
+                {cell.letter || preview?.[row]?.[col] || ""}
               </text>
               {cell.circle && (
                 <circle

@@ -161,11 +161,11 @@ export function useWordList(api: BuilderApi) {
   }, [index]);
 
   const autofill = useCallback(
-    (grid: string[][], slots: FillSlot[], minScore: number) =>
+    (grid: string[][], slots: FillSlot[], minScore: number, avoid?: string[]) =>
       new Promise<FillResult>((resolve) => {
         const id = nextFill.current++;
         fills.current.set(id, resolve);
-        post({ type: "fill", id, grid, slots, minScore });
+        post({ type: "fill", id, grid, slots, minScore, avoid });
       }),
     [],
   );

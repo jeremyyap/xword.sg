@@ -51,6 +51,22 @@ import WordListDialog from "./WordListDialog";
 
 const HISTORY_LIMIT = 200;
 
+// A complete fill being previewed, and the answers it adds.
+export type BrowsedFill = {
+  letters: string[][];
+  answers: { word: string; score: number | undefined }[];
+};
+
+// Browsing fills of `base`: shown one at a time without changing it.
+type Browse = {
+  base: Draft;
+  minScore: number;
+  fills: BrowsedFill[];
+  at: number;
+  finding: boolean;
+  message: string | null;
+};
+
 type History = { past: Draft[]; present: Draft; future: Draft[] };
 
 const startHistory = (draft: Draft): History => ({
@@ -100,6 +116,9 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
   const pastClues = usePastClues(api);
   const [autofilling, setAutofilling] = useState(false);
   const [autofillMessage, setAutofillMessage] = useState<string | null>(null);
+  const [browse, setBrowse] = useState<Browse | null>(null);
+  // Any change to the grid ends browsing: the fills were for the old one.
+  const activeBrowse = browse && browse.base === draft ? browse : null;
   // The empty day a new puzzle is for, when started from the schedule.
   const [newFor, setNewFor] = useState<string>();
   const [isPreview, setIsPreview] = useState(false);
@@ -215,6 +234,99 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
     setAutofillMessage(
       `Filled ${result.words} answer${result.words === 1 ? "" : "s"}. Undo takes it back.`,
     );
+  };
+
+  // Finds a fill of `base` unlike the ones already shown.
+  const findFill = async (
+    base: Draft,
+    minScore: number,
+    previous: BrowsedFill[],
+  ): Promise<BrowsedFill | string> => {
+    const { across, down } = numberGrid(base.cells);
+    const slots = [...across, ...down];
+    const grid = base.cells.map((row) =>
+      row.map((cell) => (cell.block ? "#" : cell.letter)),
+    );
+    const avoid = previous.flatMap((fill) => fill.answers.map((a) => a.word));
+    const result = await words.autofill(
+      grid,
+      slots.map((slot) => ({ cells: slot.cells })),
+      minScore,
+      avoid,
+    );
+    if (!result.ok) {
+      return previous.length > 0
+        ? "No more different fills found."
+        : result.reason;
+    }
+    const key = result.letters.flat().join("");
+    if (previous.some((fill) => fill.letters.flat().join("") === key)) {
+      return "No more different fills found.";
+    }
+    const answers = slots
+      .filter((slot) => slot.cells.some(([r, c]) => !base.cells[r][c].letter))
+      .map((slot) => {
+        const word = slot.cells.map(([r, c]) => result.letters[r][c]).join("");
+        return { word, score: words.index?.score(word) };
+      });
+    return { letters: result.letters, answers };
+  };
+
+  const browseTo = async (current: Browse, at: number) => {
+    if (at < current.fills.length) {
+      setBrowse({ ...current, at, message: null });
+      return;
+    }
+    setBrowse({ ...current, finding: true, message: null });
+    const found = await findFill(current.base, current.minScore, current.fills);
+    setBrowse((latest) => {
+      if (!latest || latest.base !== current.base) return latest;
+      return typeof found === "string"
+        ? { ...latest, finding: false, message: found }
+        : {
+            ...latest,
+            fills: [...latest.fills, found],
+            at: latest.fills.length,
+            finding: false,
+            message: null,
+          };
+    });
+  };
+
+  const startBrowse = (cleanOnly: boolean) => {
+    setAutofillMessage(null);
+    browseTo(
+      {
+        base: draft,
+        minScore: cleanOnly ? 50 : 40,
+        fills: [],
+        at: 0,
+        finding: false,
+        message: null,
+      },
+      0,
+    );
+  };
+
+  const useBrowsedFill = () => {
+    if (!activeBrowse) return;
+    const fill = activeBrowse.fills[activeBrowse.at];
+    if (!fill) return;
+    const base = activeBrowse.base;
+    edit((d) =>
+      d !== base
+        ? d
+        : {
+            ...d,
+            cells: d.cells.map((row, r) =>
+              row.map((cell, c) =>
+                cell.block ? cell : { ...cell, letter: fill.letters[r][c] },
+              ),
+            ),
+          },
+    );
+    setBrowse(null);
+    setAutofillMessage(`Used fill ${activeBrowse.at + 1}. Undo takes it back.`);
   };
 
   const undo = useCallback(
@@ -659,6 +771,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
           numbering={numbering}
           selection={selection}
           activeSlot={activeSlot}
+          preview={activeBrowse?.fills[activeBrowse.at]?.letters ?? null}
           onCellClick={handleCellClick}
         />
         <div className="builder-side">
@@ -701,6 +814,21 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
               autofilling={autofilling}
               autofillMessage={autofillMessage}
               onAutofill={runAutofill}
+              browse={
+                activeBrowse && {
+                  count: activeBrowse.fills.length,
+                  at: activeBrowse.at,
+                  finding: activeBrowse.finding,
+                  message: activeBrowse.message,
+                  fill: activeBrowse.fills[activeBrowse.at] ?? null,
+                }
+              }
+              onBrowse={startBrowse}
+              onBrowseMove={(step) =>
+                activeBrowse && browseTo(activeBrowse, activeBrowse.at + step)
+              }
+              onBrowseUse={useBrowsedFill}
+              onBrowseClose={() => setBrowse(null)}
               onFillSlot={fillSlot}
               onUseClue={(slot, clue) =>
                 editInPlace((d) => ({

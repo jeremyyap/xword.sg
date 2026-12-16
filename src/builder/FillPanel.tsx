@@ -1,6 +1,7 @@
 import classNames from "classnames";
 import { useMemo, useState } from "react";
 import type { PastClue } from "./api";
+import type { BrowsedFill } from "./BuilderApp";
 import { humanDate } from "./dates";
 import { type Draft, type Numbering, type Slot, slotAnswer } from "./model";
 import type { WordList } from "./useWordList";
@@ -34,6 +35,18 @@ type Props = {
   autofilling: boolean;
   autofillMessage: string | null;
   onAutofill: (cleanOnly: boolean) => void;
+  // Browsing fills one at a time, previewed in the grid.
+  browse: {
+    count: number;
+    at: number;
+    finding: boolean;
+    message: string | null;
+    fill: BrowsedFill | null;
+  } | null;
+  onBrowse: (cleanOnly: boolean) => void;
+  onBrowseMove: (step: 1 | -1) => void;
+  onBrowseUse: () => void;
+  onBrowseClose: () => void;
   onFillSlot: (slot: Slot, word: string) => void;
   onUseClue: (slot: Slot, clue: string) => void;
   onSelectSlot: (slot: Slot) => void;
@@ -49,6 +62,11 @@ export default function FillPanel({
   autofilling,
   autofillMessage,
   onAutofill,
+  browse,
+  onBrowse,
+  onBrowseMove,
+  onBrowseUse,
+  onBrowseClose,
   onFillSlot,
   onUseClue,
   onSelectSlot,
@@ -155,29 +173,108 @@ export default function FillPanel({
 
   return (
     <section className="fill-panel" aria-label="Fill">
-      <div className="fill-autofill">
-        <button
-          type="button"
-          className="plain-button builder-tool"
-          disabled={words.status !== "ready" || autofilling}
-          onClick={() => onAutofill(cleanOnly)}
-        >
-          {autofilling ? "Filling…" : "Autofill empty squares"}
-        </button>
-        <label className="builder-toggle">
-          <input
-            type="checkbox"
-            checked={cleanOnly}
-            onChange={(e) => setCleanOnly(e.target.checked)}
-          />
-          Clean words only (50+)
-        </label>
-        {autofillMessage && (
-          <p className="fill-message" role="status">
-            {autofillMessage}
+      {browse ? (
+        <div className="fill-browse" role="region" aria-label="Browse fills">
+          <p>
+            {browse.fill ? (
+              <>
+                <strong>
+                  Fill {browse.at + 1} of {browse.count}
+                </strong>
+                {" · average score "}
+                {(
+                  browse.fill.answers.reduce((t, a) => t + (a.score ?? 0), 0) /
+                  Math.max(1, browse.fill.answers.length)
+                ).toFixed(1)}
+              </>
+            ) : browse.finding ? (
+              "Finding a fill…"
+            ) : (
+              "No fill to show."
+            )}
           </p>
-        )}
-      </div>
+          <div className="fill-browse-actions">
+            <button
+              type="button"
+              className="plain-button builder-tool"
+              disabled={browse.at === 0 || browse.finding}
+              onClick={() => onBrowseMove(-1)}
+            >
+              ‹ Previous
+            </button>
+            <button
+              type="button"
+              className="plain-button builder-tool"
+              disabled={browse.finding || (!browse.fill && browse.count > 0)}
+              onClick={() => onBrowseMove(1)}
+            >
+              {browse.finding ? "Finding…" : "Next ›"}
+            </button>
+            <button
+              type="button"
+              className="plain-button builder-tool builder-use-fill"
+              disabled={!browse.fill || browse.finding}
+              onClick={onBrowseUse}
+            >
+              Use this fill
+            </button>
+            <button
+              type="button"
+              className="plain-button link-button"
+              onClick={onBrowseClose}
+            >
+              Close
+            </button>
+          </div>
+          {browse.message && (
+            <p className="fill-message" role="status">
+              {browse.message}
+            </p>
+          )}
+          {browse.fill && (
+            <ul className="fill-browse-answers">
+              {browse.fill.answers.map(({ word, score }) => (
+                <li key={word}>
+                  <span>{word}</span>
+                  <span className="fill-score">{score ?? "–"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <div className="fill-autofill">
+          <button
+            type="button"
+            className="plain-button builder-tool"
+            disabled={words.status !== "ready" || autofilling}
+            onClick={() => onAutofill(cleanOnly)}
+          >
+            {autofilling ? "Filling…" : "Autofill empty squares"}
+          </button>
+          <button
+            type="button"
+            className="plain-button builder-tool"
+            disabled={words.status !== "ready" || autofilling}
+            onClick={() => onBrowse(cleanOnly)}
+          >
+            Browse fills
+          </button>
+          <label className="builder-toggle">
+            <input
+              type="checkbox"
+              checked={cleanOnly}
+              onChange={(e) => setCleanOnly(e.target.checked)}
+            />
+            Clean words only (50+)
+          </label>
+          {autofillMessage && (
+            <p className="fill-message" role="status">
+              {autofillMessage}
+            </p>
+          )}
+        </div>
+      )}
 
       {words.pending.size > 0 && (
         <p className="fill-pending">

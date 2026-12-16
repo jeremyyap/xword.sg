@@ -766,3 +766,48 @@
   gap: 8px;
   margin: 8px 0;
 }
+
+/* A fill being browsed: its letters show faintly in the empty squares. */
+.editor-grid .preview-letter {
+  fill-opacity: 0.45;
+}
+
+.fill-browse {
+  margin-bottom: 12px;
+  padding: 10px 12px 12px;
+  border-left: 6px solid var(--blue);
+  background: var(--canvas);
+
+  .fill-message {
+    margin: 8px 0 0;
+    font-weight: 600;
+  }
+}
+
+.fill-browse-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.builder-use-fill:not(:disabled) {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
+.fill-browse-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 2px 12px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+}

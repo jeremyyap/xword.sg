@@ -18,9 +18,15 @@ type Options = {
   timeLimitMs?: number;
   // How many candidates each answer may try before backing up, per restart.
   breadth?: number;
+  // Words to steer away from (e.g. those in fills already shown), so each
+  // new fill differs. They can still be used where nothing else fits.
+  avoid?: Set<string>;
   random?: () => number;
   now?: () => number;
 };
+
+// Enough to rank an avoided word below any fresh word that's suggested.
+const AVOID_PENALTY = 25;
 
 class OutOfTime extends Error {}
 class GiveUp extends Error {}
@@ -32,6 +38,7 @@ export function autofill(
   {
     timeLimitMs = 10_000,
     breadth = 12,
+    avoid = new Set(),
     random = Math.random,
     now = () => performance.now(),
   }: Options = {},
@@ -101,7 +108,13 @@ export function autofill(
     const candidates = index
       .matches(pattern(slot), 400)
       .filter((w) => !used.has(w))
-      .map((w) => ({ w, key: (index.score(w) ?? 0) + random() * 3 }))
+      .map((w) => ({
+        w,
+        key:
+          (index.score(w) ?? 0) +
+          random() * 3 -
+          (avoid.has(w) ? AVOID_PENALTY : 0),
+      }))
       .sort((a, b) => b.key - a.key)
       .slice(0, breadth)
       .map(({ w }) => w);

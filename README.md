@@ -98,7 +98,9 @@ up to 15x15:
   - suggestions for the selected answer from your word list, best first,
     with dead ends (words that leave a crossing answer nothing to fit)
     struck out;
-  - autofill for the empty squares, keeping your letters;
+  - autofill for the empty squares, keeping your letters, or browse fills
+    one at a time (previewed in the grid, each avoiding the last ones'
+    words) and use the one you like;
   - each answer's score, to change, and its past clues, to reuse;
   - the grid's answers that aren't in the list.
 - **Word list:** search it (`K?A?U` for patterns), rescore, add and remove
