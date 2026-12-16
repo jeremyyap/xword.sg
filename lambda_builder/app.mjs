@@ -40,6 +40,10 @@ const PUBLISH_HOUR_UTC = 2;
 
 const key = (date) => `crosswords/${date}.json`;
 const LATEST = "crosswords/latest.json";
+// A cache of every puzzle's answers and clues (see pastClues). Bump the
+// version when its format or cluesOf changes, so it's rebuilt.
+const CLUE_INDEX = "index/clues.json";
+const CLUE_INDEX_VERSION = 1;
 
 const json = (statusCode, body) => ({
   statusCode,
@@ -75,7 +79,7 @@ function readJson(event) {
 
 /**
  * @param {object} deps
- * @param {{ list(bucket: "queue"|"site"): Promise<string[]>,
+ * @param {{ list(bucket: "queue"|"site"): Promise<{ key: string, etag: string }[]>,
  *           get(bucket, key): Promise<string|null>,
  *           put(bucket, key, body: string): Promise<void>,
  *           remove(bucket, key): Promise<void> }} deps.store
@@ -100,10 +104,17 @@ export function createHandler({
   admins,
   now = () => new Date(),
 }) {
-  const datesIn = async (bucket) =>
+  const DATE_KEY = new RegExp(`^crosswords/(${DATE})\\.json$`);
+
+  // Puzzle dates in a bucket, with each file's ETag (it changes when the
+  // file does).
+  const taggedDatesIn = async (bucket) =>
     (await store.list(bucket))
-      .map((k) => new RegExp(`^crosswords/(${DATE})\\.json$`).exec(k)?.[1])
-      .filter(Boolean);
+      .map(({ key: k, etag }) => ({ date: DATE_KEY.exec(k)?.[1], etag }))
+      .filter(({ date }) => date);
+
+  const datesIn = async (bucket) =>
+    (await taggedDatesIn(bucket)).map(({ date }) => date);
 
   const isPublished = async (date) =>
     (await store.get("site", key(date))) !== null;
@@ -120,6 +131,87 @@ export function createHandler({
     };
     await Promise.all(Array.from({ length: 24 }, worker));
     return results;
+  };
+
+  // Every published and queued puzzle's answers and clues. Reading all the
+  // puzzles gets slow as the archive grows, so the results are kept in
+  // CLUE_INDEX with each file's ETag, and only new or changed puzzles are
+  // read again.
+  const pastClues = async () => {
+    const [site, queue] = await Promise.all([
+      taggedDatesIn("site"),
+      taggedDatesIn("queue"),
+    ]);
+    const published = new Set(site.map(({ date }) => date));
+    const sources = [
+      ...site.map((s) => ({ ...s, bucket: "site" })),
+      ...queue
+        .filter(({ date }) => !published.has(date))
+        .map((s) => ({ ...s, bucket: "queue" })),
+    ];
+
+    const cached = await readClueIndex();
+    const id = ({ bucket, date }) => `${bucket}:${date}`;
+    const stale = sources.filter(
+      (s) => !s.etag || cached[id(s)]?.etag !== s.etag,
+    );
+    const fresh = await Promise.all(
+      ["site", "queue"].map(async (bucket) => {
+        const mine = stale.filter((s) => s.bucket === bucket);
+        const got = await getAll(
+          bucket,
+          mine.map(({ date }) => key(date)),
+        );
+        return mine.map((s, i) => [s, got[i]]);
+      }),
+    );
+
+    const entries = {};
+    for (const s of sources) {
+      const hit = cached[id(s)];
+      if (hit && s.etag && hit.etag === s.etag) entries[id(s)] = hit;
+    }
+    for (const [s, text] of fresh.flat()) {
+      if (text === null) continue;
+      let answers = [];
+      try {
+        answers = cluesOf(JSON.parse(text)).map(({ answer, clue }) => [
+          answer,
+          clue,
+        ]);
+      } catch {
+        // Unreadable puzzles have no clues to offer.
+      }
+      entries[id(s)] = { date: s.date, etag: s.etag ?? null, entries: answers };
+    }
+
+    const changed =
+      stale.length > 0 ||
+      Object.keys(cached).length !== Object.keys(entries).length;
+    if (changed) {
+      try {
+        await store.put(
+          "queue",
+          CLUE_INDEX,
+          JSON.stringify({ version: CLUE_INDEX_VERSION, puzzles: entries }),
+        );
+      } catch (err) {
+        // The index only saves time; the answer is still right without it.
+        console.log("couldn't save the clue index:", err.name ?? err.message);
+      }
+    }
+    return Object.values(entries);
+  };
+
+  const readClueIndex = async () => {
+    try {
+      const text = await store.get("queue", CLUE_INDEX);
+      const index = text ? JSON.parse(text) : null;
+      return index?.version === CLUE_INDEX_VERSION ? index.puzzles : {};
+    } catch (err) {
+      console.log("couldn't read the clue index:", err.name ?? err.message);
+      return {};
+    }
   };
 
   const wordlistState = async () => {
@@ -157,32 +249,12 @@ export function createHandler({
       }
 
       if (path === "/api/builder/clues" && method === "GET") {
-        const published = new Set(await datesIn("site"));
-        const queued = (await datesIn("queue")).filter(
-          (d) => !published.has(d),
-        );
-        const sources = [
-          ...[...published].map((date) => ["site", date]),
-          ...queued.map((date) => ["queue", date]),
-        ];
-        const texts = [
-          ...(await getAll("site", [...published].map(key))),
-          ...(await getAll("queue", queued.map(key))),
-        ];
         const clues = {};
-        texts.forEach((text, i) => {
-          if (text === null) return;
-          const date = sources[i][1];
-          let puzzle;
-          try {
-            puzzle = JSON.parse(text);
-          } catch {
-            return;
-          }
-          for (const { answer, clue } of cluesOf(puzzle)) {
+        for (const { date, entries } of await pastClues()) {
+          for (const [answer, clue] of entries) {
             (clues[answer] ??= []).push({ date, clue });
           }
-        });
+        }
         for (const list of Object.values(clues)) {
           list.sort((a, b) => b.date.localeCompare(a.date));
         }

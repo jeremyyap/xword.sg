@@ -48,6 +48,13 @@ resource "aws_iam_role_policy" "builder" {
         Resource = "${aws_s3_bucket.queue.arn}/crosswords/*"
       },
       {
+        # A cache of past answers and clues, rebuilt from the puzzles.
+        Sid      = "ClueIndex"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "${aws_s3_bucket.queue.arn}/index/*"
+      },
+      {
         # The private word list and its earlier versions (the bucket keeps
         # them); no deleting.
         Sid      = "WordList"

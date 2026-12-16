@@ -137,6 +137,19 @@ resource "aws_s3_bucket_lifecycle_configuration" "queue" {
     }
   }
 
+  # The builder's clue index is rebuilt from the puzzles, so its old copies
+  # aren't worth keeping.
+  rule {
+    id     = "index-versions"
+    status = "Enabled"
+    filter {
+      prefix = "index/"
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+  }
+
   # Overwritten or removed puzzles can be recovered for 30 days.
   rule {
     id     = "puzzle-versions"

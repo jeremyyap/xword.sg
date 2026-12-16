@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { createHandler, firstOpenDate } from "../app.mjs";
 import { validatePuzzle } from "../validate.mjs";
@@ -29,6 +30,8 @@ const puzzle = (date, letters = "CATAREDYE") => ({
     ],
   },
 });
+
+const etagOf = (body) => createHash("md5").update(body).digest("hex");
 
 // A fake versioned word list store: every write keeps the copy it replaced.
 function fakeWordList(text, { clock }) {
@@ -93,11 +96,19 @@ function setup({
 } = {}) {
   const buckets = { site: { ...site }, queue: { ...queue } };
   const invalidated = [];
+  const reads = [];
   const clock = () => new Date(now);
   const wordlist = fakeWordList(words, { clock });
   const store = {
-    list: async (b) => Object.keys(buckets[b]),
-    get: async (b, k) => buckets[b][k] ?? null,
+    // ETags stand in for S3's: they change whenever the content does.
+    list: async (b) =>
+      Object.entries(buckets[b])
+        .filter(([key]) => key.startsWith("crosswords/"))
+        .map(([key, body]) => ({ key, etag: etagOf(body) })),
+    get: async (b, k) => {
+      reads.push(`${b}:${k}`);
+      return buckets[b][k] ?? null;
+    },
     put: async (b, k, v) => {
       buckets[b][k] = v;
     },
@@ -123,7 +134,7 @@ function setup({
     });
     return { status: res.statusCode, body: JSON.parse(res.body) };
   };
-  return { call, buckets, invalidated, wordlist: wordlist.state };
+  return { call, buckets, invalidated, reads, wordlist: wordlist.state };
 }
 
 const k = (d) => `crosswords/${d}.json`;
@@ -470,4 +481,52 @@ test("collects past clues by answer, newest first", async () => {
     { date: "2027-01-09", clue: "Down three" },
     { date: "2027-01-08", clue: "Down three" },
   ]);
+});
+
+test("keeps a clue index and only rereads changed puzzles", async () => {
+  const one = puzzle("2027-01-08");
+  const two = puzzle("2027-01-09");
+  const { call, buckets, reads } = setup({
+    site: { [k("2027-01-08")]: JSON.stringify(one) },
+    queue: { [k("2027-01-12")]: JSON.stringify(two) },
+  });
+  const puzzleReads = () => reads.filter((r) => r.includes("crosswords/"));
+
+  let res = await call("GET", "/api/builder/clues");
+  assert.equal(res.body.clues.CAT.length, 2);
+  assert.equal(puzzleReads().length, 2);
+  assert.ok(buckets.queue["index/clues.json"]);
+
+  // Nothing changed: no puzzle is read again.
+  reads.length = 0;
+  res = await call("GET", "/api/builder/clues");
+  assert.equal(res.body.clues.CAT.length, 2);
+  assert.deepEqual(puzzleReads(), []);
+
+  // Edit one, add one and remove one: only the edited and new ones are read.
+  const edited = puzzle("2027-01-12");
+  edited.clues.Across[0][1] = "Kitty";
+  await call("PUT", "/api/builder/puzzles/2027-01-12", edited);
+  buckets.site[k("2027-01-07")] = JSON.stringify(puzzle("2027-01-07"));
+  delete buckets.site[k("2027-01-08")];
+  reads.length = 0;
+  res = await call("GET", "/api/builder/clues");
+  assert.deepEqual(puzzleReads().sort(), [
+    `queue:${k("2027-01-12")}`,
+    `site:${k("2027-01-07")}`,
+  ]);
+  assert.deepEqual(res.body.clues.CAT, [
+    { date: "2027-01-12", clue: "Kitty" },
+    { date: "2027-01-07", clue: "Pet" },
+  ]);
+});
+
+test("past clues still work when the index is unreadable", async () => {
+  const { call, buckets } = setup({
+    site: { [k("2027-01-08")]: JSON.stringify(puzzle("2027-01-08")) },
+    queue: { "index/clues.json": "not json" },
+  });
+  const res = await call("GET", "/api/builder/clues");
+  assert.deepEqual(res.body.clues.CAT, [{ date: "2027-01-08", clue: "Pet" }]);
+  assert.equal(JSON.parse(buckets.queue["index/clues.json"]).version, 1);
 });

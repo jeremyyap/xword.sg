@@ -36,7 +36,7 @@ const buckets = { queue: QUEUE_BUCKET, site: SITE_BUCKET };
 
 const store = {
   async list(bucket) {
-    const keys = [];
+    const objects = [];
     let ContinuationToken;
     do {
       const page = await s3.send(
@@ -46,10 +46,12 @@ const store = {
           ContinuationToken,
         }),
       );
-      keys.push(...(page.Contents ?? []).map((o) => o.Key));
+      objects.push(
+        ...(page.Contents ?? []).map((o) => ({ key: o.Key, etag: o.ETag })),
+      );
       ContinuationToken = page.NextContinuationToken;
     } while (ContinuationToken);
-    return keys;
+    return objects;
   },
   async get(bucket, key) {
     try {
