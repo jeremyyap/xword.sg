@@ -45,6 +45,16 @@
 }
 
 .builder-title {
+  color: inherit;
+  text-decoration: none;
+
+  /* The wordmark leads back to the puzzle. */
+  &:hover,
+  &:focus-visible {
+    background: var(--yellow);
+    color: var(--on-yellow);
+  }
+
   small {
     margin-left: 10px;
     color: var(--muted);

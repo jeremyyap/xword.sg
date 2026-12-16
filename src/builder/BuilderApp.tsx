@@ -683,10 +683,14 @@ export default function BuilderApp({
   return (
     <div className="builder">
       <header className="builder-header">
-        <div className="header-title builder-title">
+        <a
+          className="header-title builder-title"
+          href="/"
+          title="Play today's puzzle"
+        >
           Xword{"\u00a0"}
           <span>SG</span> <small>builder</small>
-        </div>
+        </a>
         <button
           type="button"
           className="plain-button builder-action"

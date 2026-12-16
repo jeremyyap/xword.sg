@@ -1,9 +1,10 @@
 import {
   IconX,
   IconBrandGit,
-  IconMail,
+  IconDeviceGamepad2,
   IconLogin,
   IconLogout,
+  IconPencil,
 } from "@tabler/icons-react";
 import { useAuth0 } from "@auth0/auth0-react";
 import classnames from "classnames";
@@ -63,16 +64,20 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
           Logout
         </button>
       )}
+      <a className="sidebar-item" href="/builder/">
+        <IconPencil size={26} />
+        Make a crossword
+      </a>
+      <a className="sidebar-item" href="https://jeremyy.dev">
+        <IconDeviceGamepad2 size={26} />
+        More games
+      </a>
       <a
         className="sidebar-item"
         href="https://www.github.com/jeremyyap/xword.sg"
       >
         <IconBrandGit size={26} />
         Source code
-      </a>
-      <a className="sidebar-item" href="mailto:jeremy.yapjl@gmail.com">
-        <IconMail size={26} />
-        Contact
       </a>
     </div>
   );
