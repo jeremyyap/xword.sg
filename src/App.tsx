@@ -232,7 +232,7 @@ export default function App({
           <p>
             Join the{" "}
             <a href="https://t.me/xwordsg" target="_blank" rel="noreferrer">
-              xword.sg Telegram channel
+              Xword SG Telegram channel
             </a>{" "}
             to receive notifications.
           </p>

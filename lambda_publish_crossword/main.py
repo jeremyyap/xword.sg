@@ -51,7 +51,7 @@ def lambda_handler(event, context):
         response = http.request("GET", f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage", fields={
             'chat_id': TELEGRAM_CHAT_ID,
             'parse_mode': 'Markdown',
-            'text': f"New XWord published: [{date_str}]({SITE_URL}/?t={title})"
+            'text': f"New Xword SG puzzle published: [{date_str}]({SITE_URL}/?t={title})"
         })
         logger.info(response.data)
 

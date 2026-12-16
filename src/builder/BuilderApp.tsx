@@ -115,7 +115,7 @@ export default function BuilderApp({
   onLogOut,
 }: Props) {
   const editor = api !== null;
-  // Puzzles the public makes aren't by xwordsg's editors.
+  // Puzzles the public makes aren't by Xword SG's editors.
   const blankDraft = (width: number, height: number) =>
     editor ? newDraft(width, height) : newDraft(width, height, "");
   const [history, setHistory] = useState<History>(() =>
@@ -684,7 +684,8 @@ export default function BuilderApp({
     <div className="builder">
       <header className="builder-header">
         <div className="header-title builder-title">
-          xword<span>sg</span> <small>builder</small>
+          Xword{"\u00a0"}
+          <span>SG</span> <small>builder</small>
         </div>
         <button
           type="button"

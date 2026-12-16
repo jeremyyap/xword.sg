@@ -44,7 +44,8 @@ export default function Header({
           <IconMenu2 size={30} />
         </button>
         <div className="header-title">
-          xword<span>sg</span>
+          Xword{"\u00a0"}
+          <span>SG</span>
         </div>
         <button
           type="button"

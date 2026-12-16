@@ -94,7 +94,8 @@ function Gate({ children }: { children: ReactNode }) {
     <div className="builder builder-gate">
       <header className="builder-header">
         <div className="header-title builder-title">
-          xword<span>sg</span> <small>builder</small>
+          Xword{"\u00a0"}
+          <span>SG</span> <small>builder</small>
         </div>
       </header>
       <section className="builder-gate-body">{children}</section>

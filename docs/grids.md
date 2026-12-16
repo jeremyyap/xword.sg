@@ -1,6 +1,6 @@
 # Building your own grids
 
-You don't need an account or the xwordsg word list to build crossword grids
+You don't need an account or the Xword SG word list to build crossword grids
 with this repo. You need Node 26 (nothing to install: the script uses only
 Node's built-in modules) and a word list.
 

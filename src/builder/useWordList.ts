@@ -95,7 +95,7 @@ export function useWordList(api: BuilderApi | null) {
     }
     return {
       text: await response.text(),
-      info: { updatedAt, name: "xwordsg", own: false },
+      info: { updatedAt, name: "Xword SG", own: false },
     };
   }, [api]);
 
@@ -190,7 +190,7 @@ export function useWordList(api: BuilderApi | null) {
       for (let i = 0; i < changes.length; i += BATCH) {
         const result = await api.changeWords(changes.slice(i, i + BATCH));
         setState((s) => ({
-          name: s?.name ?? "xwordsg",
+          name: s?.name ?? "Xword SG",
           own: false,
           updatedAt: result.updatedAt,
         }));

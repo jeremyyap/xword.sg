@@ -226,7 +226,7 @@ export function toIpuz(draft: Draft): IpuzData {
   return {
     version: "http://ipuz.org/v2",
     kind: ["http://ipuz.org/crossword#1"],
-    origin: "xwordsg builder",
+    origin: "Xword SG builder",
     title: draft.title,
     author: draft.author,
     block: "#",

@@ -1,4 +1,4 @@
-# xword
+# Xword SG
 
 Daily crosswords with a local twist, at https://xword.jeremyy.dev.
 

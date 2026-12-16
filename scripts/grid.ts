@@ -29,7 +29,7 @@
 // save writes an ipuz file, which the builder (and most crossword apps)
 // can open. Its author is blank unless you give --author.
 //
-// The xwordsg list itself is private: see lambda_builder/cli.mjs to pull it
+// The Xword SG list itself is private: see lambda_builder/cli.mjs to pull it
 // (and the past puzzles) from S3 or push changes to it.
 
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -111,7 +111,7 @@ if (pastPath !== "none" && existsSync(pastPath)) {
   process.exit(1);
 }
 
-// The xwordsg list is saved in the builder, to S3, not to this copy.
+// The Xword SG list is saved in the builder, to S3, not to this copy.
 const ageDays = (Date.now() - statSync(wordsPath).mtimeMs) / 86_400_000;
 if (wordsPath === DEFAULT_WORDS && ageDays > 1) {
   console.error(
