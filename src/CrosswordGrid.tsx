@@ -91,8 +91,8 @@ export default function CrosswordGrid({
   return (
     <>
       <svg viewBox={`0 0 ${width} ${height}`} className="crossword-grid">
-        {Array.from({ length: width }, (_, i) => i).flatMap((row) =>
-          Array.from({ length: height }, (_, i) => i).map((col) => {
+        {Array.from({ length: height }, (_, i) => i).flatMap((row) =>
+          Array.from({ length: width }, (_, i) => i).map((col) => {
             return (
               <CrosswordCell
                 key={`${row} ${col}`}

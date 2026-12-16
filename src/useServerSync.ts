@@ -25,6 +25,8 @@ type Options = {
   // The player has changed the grid in this session.
   hasEdited: boolean;
   completed: boolean;
+  // Off for the builder's preview, which has nothing to sync.
+  enabled?: boolean;
 };
 
 export default function useServerSync({
@@ -35,6 +37,7 @@ export default function useServerSync({
   setInputGrid,
   hasEdited,
   completed,
+  enabled = true,
 }: Options): SyncStatus {
   const { getAccessTokenSilently, isAuthenticated, isLoading } = useAuth0();
   const [status, setStatus] = useState<SyncStatus>("idle");
@@ -153,24 +156,24 @@ export default function useServerSync({
   const sync = useEffectEvent(() => (loaded.current ? upload() : load()));
 
   useEffect(() => {
-    if (isLoading || !isAuthenticated) {
+    if (!enabled || isLoading || !isAuthenticated) {
       return;
     }
     sync();
     const interval = setInterval(sync, SYNC_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [isLoading, isAuthenticated]);
+  }, [enabled, isLoading, isAuthenticated]);
 
   useEffect(() => {
-    if (completed && hasEdited) {
+    if (enabled && completed && hasEdited) {
       sync();
     }
-  }, [completed, hasEdited]);
+  }, [enabled, completed, hasEdited]);
 
   // When the tab is hidden or closed there's no time for async work, so send
   // the prepared body with the last token; it survives the page via keepalive.
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!enabled || !isAuthenticated) {
       return;
     }
     const flush = () => {
@@ -198,7 +201,7 @@ export default function useServerSync({
       document.removeEventListener("visibilitychange", flush);
       window.removeEventListener("pagehide", flush);
     };
-  }, [isAuthenticated, date]);
+  }, [enabled, isAuthenticated, date]);
 
   return status;
 }

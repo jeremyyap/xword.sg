@@ -35,12 +35,13 @@ export type IpuzData = {
   origin: string;
   version: string;
   kind: Array<string>;
-  copyright: string;
+  copyright?: string;
   author: string;
-  publisher: string;
+  publisher?: string;
   title: string;
-  intro: string;
-  difficulty: string;
+  intro?: string;
+  difficulty?: string;
+  block?: string;
   empty: string;
   dimensions: {
     width: number;

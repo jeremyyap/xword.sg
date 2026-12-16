@@ -313,6 +313,9 @@ a:focus-visible {
     grid-template-columns: 1fr 1fr;
     gap: var(--line);
     min-height: 0;
+    /* Fill the space beside the grid without making it taller: a 15x15
+       has around 75 clues, which would otherwise stretch the clue bar. */
+    contain: size;
   }
 }
 
@@ -330,6 +333,7 @@ a:focus-visible {
   }
 
   ol {
+    position: relative;
     flex: 1;
     min-height: 0;
     margin: 0;

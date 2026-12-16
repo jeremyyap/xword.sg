@@ -24,14 +24,22 @@ import useServerSync from "./useServerSync";
 
 type Props = {
   ipuzData: IpuzData;
-  puzzleDate: Date;
-  setPuzzleDate: (date: Date) => void;
+  puzzleDate?: Date;
+  setPuzzleDate?: (date: Date) => void;
+  // The builder's preview: play the draft without saving progress,
+  // syncing or browsing the archives.
+  preview?: { onExit: () => void };
 };
 
 const MIN_DATE = new Date(2025, 6, 7);
 const MAX_DATE = new Date();
 
-export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
+export default function App({
+  ipuzData,
+  puzzleDate,
+  setPuzzleDate,
+  preview,
+}: Props) {
   const crosswordData = useCrosswordData(ipuzData);
   const {
     title,
@@ -49,7 +57,9 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     );
 
   const [inputGrid, setInputGrid] = useState(
-    () => loadLocal(title, height, width) ?? getInitialState(height, width),
+    () =>
+      (preview ? null : loadLocal(title, height, width)) ??
+      getInitialState(height, width),
   );
   const [selection, setSelection] = useState(getInitialActiveState(puzzleGrid));
   const [isCompleteModalDismissed, setIsCompleteModalDismissed] =
@@ -68,10 +78,10 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
   const isCompleteModalOpen = completed && isDirty && !isCompleteModalDismissed;
 
   useEffect(() => {
-    if (isDirty) {
+    if (isDirty && !preview) {
       saveLocal(title, inputGrid);
     }
-  }, [title, inputGrid, isDirty]);
+  }, [title, inputGrid, isDirty, preview]);
 
   // A newer copy from the server replaces the local one.
   const replaceInputGrid = useCallback(
@@ -94,6 +104,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
     setInputGrid: replaceInputGrid,
     hasEdited: isDirty,
     completed,
+    enabled: !preview,
   });
 
   const handleInput = useCallback(
@@ -167,6 +178,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
         <Header
           isAutoCheckEnabled={isAutoCheckEnabled}
           openDatepicker={() => setIsDatepickerOpen(true)}
+          onExitPreview={preview?.onExit}
           openInfo={() => setIsInfoOpen(true)}
           toggleAutoCheck={toggleAutoCheck}
         />
@@ -200,7 +212,21 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
           onKeyPress={handleKeyboardPress}
         />
       )}
-      {isCompleteModalOpen && (
+      {isCompleteModalOpen && preview && (
+        <Modal onHide={() => setIsCompleteModalDismissed(true)}>
+          <p>Solved! This is a preview, so nothing was saved.</p>
+          <p>
+            <button
+              type="button"
+              className="plain-button link-button"
+              onClick={preview.onExit}
+            >
+              Back to the editor
+            </button>
+          </p>
+        </Modal>
+      )}
+      {isCompleteModalOpen && !preview && (
         <Modal onHide={() => setIsCompleteModalDismissed(true)}>
           <p>Congratulations! New puzzles are published at 10AM every day.</p>
           <p>
@@ -221,7 +247,7 @@ export default function App({ ipuzData, puzzleDate, setPuzzleDate }: Props) {
           </p>
         </Modal>
       )}
-      {isDatepickerOpen && (
+      {isDatepickerOpen && puzzleDate && setPuzzleDate && (
         <Modal onHide={() => setIsDatepickerOpen(false)}>
           <h3>Archives</h3>
           <DatePicker

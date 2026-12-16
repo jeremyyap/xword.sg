@@ -2,6 +2,7 @@ import {
   IconCalendarEvent,
   IconInfoSquare,
   IconMenu2,
+  IconPencil,
   IconSquare,
   IconSquareCheckFilled,
 } from "@tabler/icons-react";
@@ -13,6 +14,8 @@ type Props = {
   openDatepicker: () => void;
   openInfo: () => void;
   toggleAutoCheck: () => void;
+  // Set in the builder's preview, in place of the archives.
+  onExitPreview?: () => void;
 };
 
 export default function Header({
@@ -20,6 +23,7 @@ export default function Header({
   openDatepicker,
   openInfo,
   toggleAutoCheck,
+  onExitPreview,
 }: Props) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const toggleIsSidebarOpen = () =>
@@ -51,14 +55,26 @@ export default function Header({
           <CheckIcon size={24} />
           <span>Auto-check</span>
         </button>
-        <button
-          type="button"
-          className="plain-button header-archives"
-          aria-label="Archives"
-          onClick={openDatepicker}
-        >
-          <IconCalendarEvent size={28} />
-        </button>
+        {onExitPreview ? (
+          <button
+            type="button"
+            className="plain-button header-archives"
+            aria-label="Back to the editor"
+            title="Back to the editor"
+            onClick={onExitPreview}
+          >
+            <IconPencil size={28} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="plain-button header-archives"
+            aria-label="Archives"
+            onClick={openDatepicker}
+          >
+            <IconCalendarEvent size={28} />
+          </button>
+        )}
         <button
           type="button"
           className="plain-button header-info"
