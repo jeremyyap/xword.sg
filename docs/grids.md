@@ -36,7 +36,10 @@ A grid is its rows joined by `/`: letters, `.` for an empty square, `#` for
 a block. `check` shows each answer and how many words still fit it (a dead
 end has none). `fill` samples complete fills, each avoiding the words of the
 last; `--avoid WORD,WORD` steers away from words you don't want. `list`
-shows every fill when only a few squares are open. `save` writes an
+shows every fill when only a few squares are open. If past answers are
+at `~/wordlists/past-clues.json` (from `cli.mjs pull`, or `--past FILE`),
+they rank lower and show their penalty, e.g. `ABORT 55-16`; each fill says how
+many repeats it has. `save` writes an
 [ipuz](https://www.ipuz.org) file: open it in the web builder (Open, then
 choose the file) to write the clues, or in any app that reads ipuz.
 

@@ -112,9 +112,11 @@ anyone else.
 - **Checks:** what's left before the puzzle can be published. The API
   checks again before saving.
 - **Fill** (the tab beside the clues):
-  - suggestions for the selected answer from your word list, best first,
-    with dead ends (words that leave a crossing answer nothing to fit)
-    struck out;
+  - suggestions for the selected answer from your word list: 30 at a
+    time, best first and shuffled within each score, with dead ends (words
+    that leave no way to fill the rest of the grid) struck out;
+  - answers used in past puzzles ranked lower in suggestions, autofill and
+    browsing, more if used recently or often _(editors)_;
   - autofill for the empty squares, keeping your letters, or browse fills
     one at a time, previewed in the grid, and use the one you like. When
     few squares are left it lists every possible fill, best first;
@@ -130,8 +132,9 @@ Drafts are kept in the browser until saved. A CloudFront function
 (`terraform/functions/pages.js`) serves `/builder/` from its
 `index.html`.
 
-The builder needs a login, and its API (`lambda_builder/`, at
-`/api/builder/*`) only lets in the Auth0 accounts listed in
+Anyone can use the builder without logging in. Its API (`lambda_builder/`,
+at `/api/builder/*`), for everything marked _(editors)_, only lets in the
+Auth0 accounts listed in
 `BUILDER_ADMINS`, comma-separated. To add one, log in to the builder: it
 shows the account's ID. Add it to the secret (and `.env`), then deploy.
 
@@ -145,8 +148,9 @@ versions restores any of them (old copies of queued puzzles are kept for 30
 days).
 
 From your own machine, with your AWS credentials, `lambda_builder/cli.mjs`
-pulls the list to `~/wordlists/xwordsg.dict` (where `scripts/grid.ts` reads
-it) and pushes a file of changes, one `WORD;score` or `WORD;remove` per
+pulls the list to `~/wordlists/xwordsg.dict` and past answers and clues to
+`~/wordlists/past-clues.json` (where `scripts/grid.ts` reads them, to rank
+past answers lower), and pushes a file of changes, one `WORD;score` or `WORD;remove` per
 line with an optional `# reason`. Push shows what would change and saves
 only with `--yes`; like the builder, it changes only the words named and
 won't overwrite a save made in between.

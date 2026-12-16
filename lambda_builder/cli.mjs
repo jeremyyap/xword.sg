@@ -5,7 +5,11 @@
 //   node lambda_builder/cli.mjs versions
 //
 // pull saves the current list to ~/wordlists/xwordsg.dict (or $XWORDSG_WORDS),
-// where scripts/grid.ts reads it.
+// and the answers and clues of every published and queued puzzle to
+// ~/wordlists/past-clues.json (or $XWORDSG_PAST), where scripts/grid.ts reads
+// them: it ranks answers used before lower, as the builder does. The clues
+// come from the clue index in S3, which pull brings up to date first, so
+// only puzzles new or changed since are read.
 //
 // push applies a file of changes to the list in S3, one per line:
 //
@@ -82,6 +86,9 @@ export function describeChanges(entries, changes, reasons = new Map()) {
 export const localPath = () =>
   process.env.XWORDSG_WORDS ?? `${homedir()}/wordlists/xwordsg.dict`;
 
+export const pastPath = () =>
+  process.env.XWORDSG_PAST ?? `${homedir()}/wordlists/past-clues.json`;
+
 const when = (date) =>
   date.toLocaleString("en-SG", { timeZone: "Asia/Singapore" });
 
@@ -94,6 +101,10 @@ async function main() {
       bucket: {
         type: "string",
         default: process.env.XWORDSG_BUCKET ?? "queue.xword.jeremyy.dev",
+      },
+      site: {
+        type: "string",
+        default: process.env.XWORDSG_SITE_BUCKET ?? "xword.jeremyy.dev",
       },
     },
   });
@@ -113,6 +124,12 @@ async function main() {
     region: process.env.AWS_REGION ?? "ap-southeast-1",
   });
   const store = createS3WordList(s3, values.bucket);
+  const { createS3Store } = await import("./s3store.mjs");
+  const { createClueIndex } = await import("./clueindex.mjs");
+  const puzzles = createS3Store(s3, {
+    queue: values.bucket,
+    site: values.site,
+  });
 
   const pull = async () => {
     const current = await store.read();
@@ -125,6 +142,19 @@ async function main() {
 
   if (command === "pull") {
     await pull();
+    const past = (await createClueIndex(puzzles).pastClues()).sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+    writeFileSync(
+      pastPath(),
+      JSON.stringify({
+        pulledAt: new Date().toISOString(),
+        puzzles: past.map(({ date, entries }) => ({ date, entries })),
+      }) + "\n",
+    );
+    console.log(
+      `Saved the answers and clues of ${past.length} puzzles to ${pastPath()}.`,
+    );
     return;
   }
 

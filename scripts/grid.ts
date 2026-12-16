@@ -15,6 +15,12 @@
 //   --clean       only words scored 50 or more (default: 40 or more)
 //   --words FILE  the word list (default: $XWORDSG_WORDS, or
 //                 ~/wordlists/xwordsg.dict)
+//   --past FILE   past answers, as saved by cli.mjs pull (default:
+//                 $XWORDSG_PAST, or ~/wordlists/past-clues.json if it exists;
+//                 "none" to skip). They are ranked lower, as in the
+//                 builder: 15 if
+//                 used in the last 90 days, 10 within a year, 5 before that,
+//                 plus 2 for each extra use, up to 20. Shown as e.g. "-16".
 //
 // A word list is one "WORD;score" per line, scores 0 to 100 (50 good, 40s
 // usable). Spread the Wordlist works as is:
@@ -24,7 +30,7 @@
 // can open. Its author is blank unless you give --author.
 //
 // The xwordsg list itself is private: see lambda_builder/cli.mjs to pull it
-// from S3 or push changes to it.
+// (and the past puzzles) from S3 or push changes to it.
 
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -39,13 +45,18 @@ import {
   type Cell,
   type Slot,
 } from "../src/builder/model.ts";
-import { WordIndex } from "../src/builder/words.ts";
+import {
+  type PastUse,
+  repeatPenalties,
+  WordIndex,
+} from "../src/builder/words.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     clean: { type: "boolean", default: false },
     words: { type: "string" },
+    past: { type: "string" },
     show: { type: "string", default: "20" },
     tries: { type: "string", default: "5" },
     avoid: { type: "string", default: "" },
@@ -78,6 +89,27 @@ if (!existsSync(wordsPath)) {
   process.exit(1);
 }
 const index = WordIndex.fromText(readFileSync(wordsPath, "utf8"), minScore);
+
+// Past answers, for the repeat penalty.
+const DEFAULT_PAST = `${homedir()}/wordlists/past-clues.json`;
+const pastPath = values.past ?? process.env.XWORDSG_PAST ?? DEFAULT_PAST;
+if (pastPath !== "none" && existsSync(pastPath)) {
+  const { puzzles } = JSON.parse(readFileSync(pastPath, "utf8")) as {
+    puzzles: { date: string; entries: [string, string][] }[];
+  };
+  const past: Record<string, PastUse[]> = {};
+  for (const { date, entries } of puzzles) {
+    for (const [answer] of new Map(entries)) {
+      (past[answer] ??= []).push({ date });
+    }
+  }
+  index.setPenalties(
+    repeatPenalties(past, new Date().toISOString().slice(0, 10)),
+  );
+} else if (values.past && pastPath !== "none") {
+  console.error(`No past answers at ${pastPath}.`);
+  process.exit(1);
+}
 
 // The xwordsg list is saved in the builder, to S3, not to this copy.
 const ageDays = (Date.now() - statSync(wordsPath).mtimeMs) / 86_400_000;
@@ -133,10 +165,17 @@ function slotsOf(cells: Cell[][]) {
 function describeFill(letters: string[][], slots: Slot[]) {
   const scores = slots.map((slot) => index.score(answer(letters, slot)) ?? 0);
   const average = scores.reduce((a, b) => a + b, 0) / scores.length;
+  const repeats = slots.filter(
+    (slot) => index.penalty(answer(letters, slot)) > 0,
+  ).length;
   const words = slots
-    .map((slot, i) => `${label(slot)} ${answer(letters, slot)} ${scores[i]}`)
+    .map((slot, i) => {
+      const text = answer(letters, slot);
+      const penalty = index.penalty(text);
+      return `${label(slot)} ${text} ${scores[i]}${penalty ? `-${penalty}` : ""}`;
+    })
     .join(", ");
-  return { average, words };
+  return { average, repeats, words };
 }
 
 function check(cells: Cell[][]) {
@@ -158,8 +197,10 @@ function check(cells: Cell[][]) {
     const text = answer(letters, slot);
     if (pattern.every(Boolean)) {
       const score = index.score(text);
+      const penalty = index.penalty(text);
       console.log(
         `${label(slot)} ${text}: ${score === undefined ? "NOT IN LIST" : `score ${score}`}` +
+          (penalty ? `, used before (-${penalty})` : "") +
           (score !== undefined && score < minScore ? " (below minimum)" : ""),
       );
     } else {
@@ -172,11 +213,12 @@ function check(cells: Cell[][]) {
   }
 }
 
-// Every match for a pattern, best score first.
+// Every match for a pattern, best first (score less any repeat penalty).
 const best = (pattern: string[]) =>
-  index
-    .matches(pattern)
-    .sort((a, b) => (index.score(b) ?? 0) - (index.score(a) ?? 0));
+  index.matches(pattern).sort((a, b) => index.rank(b) - index.rank(a));
+
+const scoreText = (word: string) =>
+  `${index.score(word)}${index.penalty(word) ? `-${index.penalty(word)}` : ""}`;
 
 function count(text: string | undefined) {
   if (!text) usage();
@@ -187,7 +229,7 @@ function count(text: string | undefined) {
   console.log(
     words
       .slice(0, show)
-      .map((w) => `${w} ${index.score(w)}`)
+      .map((w) => `${w} ${scoreText(w)}`)
       .join(", "),
   );
 }
@@ -207,9 +249,9 @@ function list(cells: Cell[][]) {
       : `${result.fills.length} fill${result.fills.length === 1 ? "" : "s"}, best first:`,
   );
   result.fills.slice(0, show).forEach((letters, i) => {
-    const { average, words } = describeFill(letters, slots);
+    const { average, repeats, words } = describeFill(letters, slots);
     console.log(
-      `\n#${i + 1} ${oneLine(letters)}  average ${average.toFixed(1)}`,
+      `\n#${i + 1} ${oneLine(letters)}  average ${average.toFixed(1)}, ${repeats} repeat${repeats === 1 ? "" : "s"}`,
     );
     console.log(`  ${words}`);
   });
@@ -237,8 +279,10 @@ function fill(cells: Cell[][]) {
     const key = oneLine(result.letters);
     if (seen.has(key)) continue;
     seen.add(key);
-    const { average, words } = describeFill(result.letters, slots);
-    console.log(`\n${key}  average ${average.toFixed(1)}`);
+    const { average, repeats, words } = describeFill(result.letters, slots);
+    console.log(
+      `\n${key}  average ${average.toFixed(1)}, ${repeats} repeat${repeats === 1 ? "" : "s"}`,
+    );
     console.log(`  ${words}`);
     // Steer the next try away from this fill's new words.
     for (const slot of slots) avoid.add(answer(result.letters, slot));
