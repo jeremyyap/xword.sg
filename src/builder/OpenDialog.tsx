@@ -8,13 +8,20 @@ import { type Draft, fromIpuz, IpuzError } from "./model";
 type Props = {
   currentId: string;
   onOpen: (draft: Draft) => void;
+  // Opens the saved puzzle for a date; resolves to an error message, if any.
+  onOpenDate: (date: string) => Promise<string | null>;
   onHide: () => void;
 };
 
 const reason = (error: unknown) =>
   error instanceof IpuzError ? error.message : "That file couldn't be read.";
 
-export default function OpenDialog({ currentId, onOpen, onHide }: Props) {
+export default function OpenDialog({
+  currentId,
+  onOpen,
+  onOpenDate,
+  onHide,
+}: Props) {
   const [drafts, setDrafts] = useState(() =>
     Object.values(loadDrafts()).sort((a, b) => b.updatedAt - a.updatedAt),
   );
@@ -22,22 +29,13 @@ export default function OpenDialog({ currentId, onOpen, onHide }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const openPublished = async () => {
+  const openByDate = async () => {
     setError(null);
     setLoading(true);
-    try {
-      const response = await fetch(`/crosswords/${date}.json`);
-      if (!response.ok) {
-        throw new Error(`There's no published puzzle for ${date}.`);
-      }
-      // Older puzzles have titles like "03 Oct 2023": use the date.
-      onOpen({ ...fromIpuz(await response.json()), title: date });
-    } catch (e) {
-      setError(
-        e instanceof IpuzError || !(e instanceof Error) ? reason(e) : e.message,
-      );
-    } finally {
-      setLoading(false);
+    const problem = await onOpenDate(date);
+    setLoading(false);
+    if (problem) {
+      setError(problem);
     }
   };
 
@@ -54,7 +52,7 @@ export default function OpenDialog({ currentId, onOpen, onHide }: Props) {
     <Modal onHide={onHide}>
       <h3>Open</h3>
 
-      <h4 className="builder-subhead">Published puzzle</h4>
+      <h4 className="builder-subhead">Published or queued puzzle</h4>
       <div className="builder-row">
         <input
           type="date"
@@ -66,7 +64,7 @@ export default function OpenDialog({ currentId, onOpen, onHide }: Props) {
           type="button"
           className="plain-button builder-tool"
           disabled={!date || loading}
-          onClick={openPublished}
+          onClick={openByDate}
         >
           {loading ? "Opening…" : "Open"}
         </button>

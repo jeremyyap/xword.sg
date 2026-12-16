@@ -1,8 +1,11 @@
 import { useState } from "react";
 import Modal from "../Modal";
 import { MAX_SIZE, MIN_SIZE } from "./model";
+import { humanDate } from "./dates";
 
 type Props = {
+  // Set when starting a puzzle for an empty day in the schedule.
+  date?: string;
   onCreate: (width: number, height: number) => void;
   onHide: () => void;
 };
@@ -13,13 +16,13 @@ const SIZES = Array.from(
   (_, i) => MIN_SIZE + i,
 );
 
-export default function NewDialog({ onCreate, onHide }: Props) {
+export default function NewDialog({ date, onCreate, onHide }: Props) {
   const [width, setWidth] = useState(5);
   const [height, setHeight] = useState(5);
 
   return (
     <Modal onHide={onHide}>
-      <h3>New puzzle</h3>
+      <h3>New puzzle{date && ` for ${humanDate(date)}`}</h3>
       <div className="builder-presets">
         {PRESETS.map((size) => (
           <button

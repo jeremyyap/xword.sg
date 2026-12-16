@@ -29,6 +29,15 @@ export type Draft = {
   // Blocks are mirrored through the centre (180° rotation).
   symmetric: boolean;
   updatedAt: number;
+  // The copy on the server this draft was opened from or last saved as, if
+  // any: what Save compares against and where it saves back to.
+  source?: DraftSource;
+};
+
+export type DraftSource = {
+  date: string;
+  status: "published" | "queued";
+  puzzle: IpuzData;
 };
 
 export type Slot = {
@@ -399,4 +408,108 @@ export function checkDraft(draft: Draft): Issue[] {
     }
   }
   return issues;
+}
+
+// A puzzle as the builder would save it, for comparing with a draft. Older
+// puzzles carry extra fields (and non-date titles) that saving drops.
+export const normalizeIpuz = (ipuz: IpuzData, date: string): IpuzData =>
+  toIpuz({ ...fromIpuz(ipuz), title: date });
+
+export type ChangeSummary = {
+  changes: string[];
+  // Changes that can upset players' saved progress on a published puzzle.
+  affectsProgress: boolean;
+};
+
+const list = (items: string[], max = 6) =>
+  items.length <= max
+    ? items.join(", ")
+    : `${items.slice(0, max).join(", ")} and ${items.length - max} more`;
+
+// What saving `after` over `before` changes, in words.
+export function describeChanges(
+  before: IpuzData,
+  after: IpuzData,
+): ChangeSummary {
+  const changes: string[] = [];
+  const { width: w0, height: h0 } = before.dimensions;
+  const { width: w1, height: h1 } = after.dimensions;
+  if (w0 !== w1 || h0 !== h1) {
+    return {
+      changes: [`The grid changes size, from ${w0}×${h0} to ${w1}×${h1}.`],
+      affectsProgress: true,
+    };
+  }
+
+  let affectsProgress = false;
+  const isBlock = (ipuz: IpuzData, r: number, c: number) =>
+    ipuz.solution[r][c] === "#";
+  let blocks = 0;
+  for (let r = 0; r < h1; r++) {
+    for (let c = 0; c < w1; c++) {
+      if (isBlock(before, r, c) !== isBlock(after, r, c)) blocks++;
+    }
+  }
+  if (blocks > 0) {
+    changes.push(
+      `${blocks} square${blocks === 1 ? " changes" : "s change"} between black and white, which renumbers the grid.`,
+    );
+    affectsProgress = true;
+  } else {
+    // Same shape: compare answers and clues slot by slot.
+    const { across, down } = numberGrid(fromIpuz(after).cells);
+    const answers: string[] = [];
+    for (const slot of [...across, ...down]) {
+      const was = slot.cells.map(([r, c]) => before.solution[r][c]).join("");
+      const now = slot.cells.map(([r, c]) => after.solution[r][c]).join("");
+      if (was !== now) {
+        answers.push(
+          `${slot.number}${slot.direction === "across" ? "A" : "D"} ${was} → ${now}`,
+        );
+      }
+    }
+    if (answers.length > 0) {
+      changes.push(`Answers change: ${list(answers, 4)}.`);
+      affectsProgress = true;
+    }
+
+    const clues: string[] = [];
+    for (const [direction, label] of [
+      ["Across", "A"],
+      ["Down", "D"],
+    ] as const) {
+      const old = new Map(before.clues[direction]);
+      for (const [n, text] of after.clues[direction]) {
+        if ((old.get(n) ?? "") !== text) clues.push(`${n}${label}`);
+      }
+    }
+    if (clues.length > 0) {
+      changes.push(
+        `${clues.length} clue${clues.length === 1 ? "" : "s"} edited: ${list(clues)}.`,
+      );
+    }
+
+    const circled = (ipuz: IpuzData, r: number, c: number) => {
+      const cell = ipuz.puzzle[r][c];
+      return typeof cell === "object" && cell?.style?.shapebg === "circle";
+    };
+    let circles = 0;
+    for (let r = 0; r < h1; r++) {
+      for (let c = 0; c < w1; c++) {
+        if (circled(before, r, c) !== circled(after, r, c)) circles++;
+      }
+    }
+    if (circles > 0) {
+      changes.push(
+        `${circles} circled square${circles === 1 ? "" : "s"} added or removed.`,
+      );
+    }
+  }
+  if (before.author !== after.author) {
+    changes.push(`The author changes to ${after.author || "nobody"}.`);
+  }
+  if (changes.length === 0) {
+    changes.push("Nothing has changed.");
+  }
+  return { changes, affectsProgress };
 }

@@ -58,6 +58,7 @@ repository settings:
   `terraform output`.
 - Secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ALERT_EMAIL`,
   `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_CLIENT_SECRET`.
+- Optional secret `BUILDER_ADMINS`: who may use the builder (see below).
 
 To deploy from your own machine instead, build first, since Terraform
 uploads the site from `dist/`:
@@ -70,7 +71,8 @@ make apply
 
 `make` loads `.env`, which holds the Terraform variables that stay out of
 this repo: `TF_VAR_TELEGRAM_BOT_TOKEN`, `TF_VAR_TELEGRAM_CHAT_ID` and
-`TF_VAR_ALERT_EMAIL` (for the $1 monthly budget alert). The Auth0 provider
+`TF_VAR_ALERT_EMAIL` (for the $1 monthly budget alert), and optionally
+`TF_VAR_BUILDER_ADMINS`. The Auth0 provider
 reads `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_CLIENT_SECRET` from the
 environment.
 
@@ -82,14 +84,29 @@ up to 15x15:
 
 - **Editing:** black squares (mirrored through the centre by default),
   letters, circled squares and clues, with undo.
-- **Opening:** published puzzles by date, or an ipuz file.
-- **Exporting:** the ipuz file the site publishes.
-- **Preview:** play the draft in the real player, without saving progress.
-- **Checks:** what's left before the puzzle can be published.
+- **Schedule:** a calendar of published, queued and empty days. Open any
+  of them, or start a puzzle for an empty one.
+- **Save:** queue the puzzle for its date, move it to another date, take
+  it out of the queue, or update a published puzzle in place. Before
+  saving, it says what changes, and warns when an edit to a live puzzle
+  could upset players' progress. Saves overwrite; there's no history.
+- **Opening and exporting** ipuz files, and **Preview**: play the draft in
+  the real player, without saving progress.
+- **Checks:** what's left before the puzzle can be published. The API
+  checks again before saving.
 
-Drafts are kept in the browser. A CloudFront function
+Drafts are kept in the browser until saved. A CloudFront function
 (`terraform/functions/pages.js`) serves `/builder/` from its
 `index.html`.
+
+The builder needs a login, and its API (`lambda_builder/`, at
+`/api/builder/*`) only lets in the Auth0 accounts listed in
+`BUILDER_ADMINS`, comma-separated. To add one, log in to the builder: it
+shows the account's ID. Add it to the secret (and `.env`), then deploy.
+
+`npm test --prefix lambda_builder` tests the API. In development,
+`localStorage["xwordsg:builder:dev-token"]` stands in for a login; production
+builds leave that out.
 
 ## Publishing puzzles
 

@@ -1,7 +1,9 @@
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
+  IconCalendarEvent,
   IconCircle,
+  IconDeviceFloppy,
   IconDownload,
   IconEraser,
   IconFilePlus,
@@ -19,14 +21,18 @@ import {
 } from "react";
 import App from "../App";
 import type { CellSelection } from "../CrosswordData";
+import { ApiError, type BuilderApi, type Schedule } from "./api";
 import CluePanel from "./CluePanel";
-import { loadCurrentDraft, saveDraft } from "./drafts";
+import { humanDate } from "./dates";
+import { loadCurrentDraft, loadDrafts, saveDraft } from "./drafts";
 import EditorGrid from "./EditorGrid";
 import {
   checkDraft,
   type Direction,
   type Draft,
+  fromIpuz,
   newDraft,
+  normalizeIpuz,
   numberGrid,
   type Slot,
   slotAt,
@@ -36,6 +42,9 @@ import {
 } from "./model";
 import NewDialog from "./NewDialog";
 import OpenDialog from "./OpenDialog";
+import SaveDialog from "./SaveDialog";
+import { planSave } from "./savePlan";
+import ScheduleDialog from "./ScheduleDialog";
 
 const HISTORY_LIMIT = 200;
 
@@ -56,7 +65,20 @@ const isTextField = (target: EventTarget | null) =>
   (target.isContentEditable ||
     ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
-export default function BuilderApp() {
+type Props = {
+  api: BuilderApi;
+  // Who's logged in, shown beside Log out.
+  account: string;
+  onLogOut: () => void;
+};
+
+// Whether a draft differs from the copy it was opened from or saved as.
+const hasUnsavedChanges = (draft: Draft) =>
+  !draft.source ||
+  draft.source.date !== draft.title ||
+  JSON.stringify(toIpuz(draft)) !== JSON.stringify(draft.source.puzzle);
+
+export default function BuilderApp({ api, account, onLogOut }: Props) {
   const [history, setHistory] = useState<History>(() =>
     startHistory(loadCurrentDraft() ?? newDraft(5, 5)),
   );
@@ -66,8 +88,37 @@ export default function BuilderApp() {
     col: 0,
     horizontal: true,
   });
-  const [dialog, setDialog] = useState<"new" | "open" | null>(null);
+  const [dialog, setDialog] = useState<
+    "new" | "open" | "schedule" | "save" | null
+  >(null);
+  // The empty day a new puzzle is for, when started from the schedule.
+  const [newFor, setNewFor] = useState<string>();
   const [isPreview, setIsPreview] = useState(false);
+  const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadSchedule = useCallback(
+    () =>
+      api
+        .schedule()
+        .then((result) => {
+          setSchedule(result);
+          setScheduleError(null);
+          return result;
+        })
+        .catch((e) => {
+          setScheduleError(
+            e instanceof ApiError ? e.message : "The schedule can't be loaded.",
+          );
+          return null;
+        }),
+    [api],
+  );
+
+  useEffect(() => {
+    loadSchedule();
+  }, [loadSchedule]);
 
   const numbering = useMemo(() => numberGrid(draft.cells), [draft.cells]);
   const issues = useMemo(() => checkDraft(draft), [draft]);
@@ -142,7 +193,64 @@ export default function BuilderApp() {
     setHistory(startHistory(next));
     setSelection({ row: 0, col: 0, horizontal: true });
     setDialog(null);
+    setNotice(null);
   }, []);
+
+  // Opens the saved puzzle for a date. A draft of it with changes that
+  // haven't been saved is offered first, rather than silently replaced.
+  const openFromServer = async (date: string): Promise<string | null> => {
+    try {
+      const { status, puzzle } = await api.get(date);
+      const saved = normalizeIpuz(puzzle, date);
+      const existing = Object.values(loadDrafts()).find(
+        (d) => d.source?.date === date,
+      );
+      if (
+        existing &&
+        hasUnsavedChanges(existing) &&
+        confirm(
+          `You have unsaved changes to ${humanDate(date)} in a draft. Open the draft? (Cancel opens the saved puzzle instead, replacing the draft.)`,
+        )
+      ) {
+        openDraft(existing);
+        return null;
+      }
+      openDraft({
+        ...fromIpuz(saved),
+        id: existing?.id ?? fromIpuz(saved).id,
+        title: date,
+        source: { date, status, puzzle: saved },
+      });
+      return null;
+    } catch (e) {
+      return e instanceof ApiError ? e.message : "That puzzle can't be opened.";
+    }
+  };
+
+  const unsaved = hasUnsavedChanges(draft);
+  const savePlan = schedule ? planSave(draft, schedule) : null;
+
+  const removeFromQueue = async () => {
+    const source = draft.source;
+    if (
+      !source ||
+      !confirm(
+        `Remove the puzzle queued for ${humanDate(source.date)}? It stays here as a draft.`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.remove(source.date);
+      editInPlace((d) => ({ ...d, source: undefined }));
+      setNotice(`Removed from ${humanDate(source.date)}.`);
+      loadSchedule();
+    } catch (e) {
+      setNotice(
+        e instanceof ApiError ? e.message : "Removing it failed. Try again.",
+      );
+    }
+  };
 
   const inGrid = (row: number, col: number) =>
     row >= 0 && row < draft.height && col >= 0 && col < draft.width;
@@ -340,6 +448,31 @@ export default function BuilderApp() {
         <button
           type="button"
           className="plain-button builder-action"
+          onClick={() => {
+            setDialog("schedule");
+            loadSchedule();
+          }}
+        >
+          <IconCalendarEvent size={22} /> Schedule
+        </button>
+        <button
+          type="button"
+          className="plain-button builder-action builder-save-action"
+          disabled={errors.length > 0 || !unsaved || !savePlan}
+          title={
+            errors.length > 0
+              ? "Fix the checks below first"
+              : !unsaved
+                ? "No changes to save"
+                : undefined
+          }
+          onClick={() => setDialog("save")}
+        >
+          <IconDeviceFloppy size={22} /> Save
+        </button>
+        <button
+          type="button"
+          className="plain-button builder-action"
           onClick={exportIpuz}
         >
           <IconDownload size={22} /> Export
@@ -387,6 +520,38 @@ export default function BuilderApp() {
           />
           Symmetric blocks
         </label>
+        <span className="builder-account">
+          {account}{" "}
+          <button
+            type="button"
+            className="plain-button link-button"
+            onClick={onLogOut}
+          >
+            Log out
+          </button>
+        </span>
+      </div>
+
+      <div className="builder-status" role="status">
+        <span
+          className={classNames("builder-status-chip", draft.source?.status)}
+        >
+          {draft.source
+            ? `${draft.source.status === "published" ? "Published" : "Queued"} · ${humanDate(draft.source.date)}`
+            : "Not scheduled"}
+        </span>
+        {draft.source && unsaved && <span>Unsaved changes</span>}
+        {draft.source?.status === "queued" &&
+          draft.source.date === draft.title && (
+            <button
+              type="button"
+              className="plain-button link-button"
+              onClick={removeFromQueue}
+            >
+              Remove from queue
+            </button>
+          )}
+        {notice && <span className="builder-notice">{notice}</span>}
       </div>
 
       <div className="builder-tools" role="toolbar" aria-label="Grid tools">
@@ -485,21 +650,61 @@ export default function BuilderApp() {
         </ul>
         <p className="builder-help">
           Type to fill. <kbd>.</kbd> or <kbd>Space</kbd> toggles a block,{" "}
-          <kbd>Enter</kbd> switches direction, arrows move. Drafts are saved in
-          this browser.
+          <kbd>Enter</kbd> switches direction, arrows move. Drafts are kept in
+          this browser until you Save.
         </p>
       </section>
 
       {dialog === "new" && (
         <NewDialog
-          onCreate={(width, height) => openDraft(newDraft(width, height))}
-          onHide={() => setDialog(null)}
+          date={newFor}
+          onCreate={(width, height) =>
+            openDraft({ ...newDraft(width, height), title: newFor ?? "" })
+          }
+          onHide={() => {
+            setDialog(null);
+            setNewFor(undefined);
+          }}
         />
       )}
       {dialog === "open" && (
         <OpenDialog
           currentId={draft.id}
           onOpen={openDraft}
+          onOpenDate={openFromServer}
+          onHide={() => setDialog(null)}
+        />
+      )}
+      {dialog === "schedule" && (
+        <ScheduleDialog
+          schedule={schedule}
+          error={scheduleError}
+          onOpenDate={async (date) => {
+            const error = await openFromServer(date);
+            if (error) setScheduleError(error);
+          }}
+          onNewForDate={(date) => {
+            setNewFor(date);
+            setDialog("new");
+          }}
+          onHide={() => setDialog(null)}
+        />
+      )}
+      {dialog === "save" && savePlan && (
+        <SaveDialog
+          api={api}
+          draft={draft}
+          plan={savePlan}
+          onSaved={(source) => {
+            editInPlace((d) => ({ ...d, source }));
+            setDialog(null);
+            setNotice(
+              source.status === "published"
+                ? `The live puzzle for ${humanDate(source.date)} is updated.`
+                : `Queued for ${humanDate(source.date)}.`,
+            );
+            loadSchedule();
+          }}
           onHide={() => setDialog(null)}
         />
       )}

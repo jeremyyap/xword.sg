@@ -370,3 +370,179 @@
     color: var(--red-text);
   }
 }
+
+/* Login wall */
+.builder-gate {
+  max-width: 560px;
+}
+
+.builder-gate-body {
+  padding: 24px;
+  text-align: center;
+}
+
+.builder-account-id code {
+  padding: 2px 6px;
+  background: var(--canvas);
+  font-size: 14px;
+  word-break: break-all;
+}
+
+/* Header: Save is the action that matters, so it gets the blue block. */
+.builder-save-action {
+  background: var(--blue);
+  color: var(--on-blue);
+
+  &:hover:not(:disabled) {
+    background: var(--blue);
+    filter: brightness(1.1);
+  }
+
+  &:disabled {
+    background: var(--paper);
+    color: var(--muted);
+    cursor: default;
+  }
+}
+
+.builder-account {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+
+  .link-button {
+    color: var(--text);
+  }
+}
+
+/* Where the draft stands: not scheduled, queued or published. */
+.builder-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+.builder-status-chip {
+  padding: 2px 10px;
+  border: 2px solid var(--rule);
+  font-weight: 700;
+
+  &.queued {
+    background: var(--blue);
+    color: var(--on-blue);
+  }
+
+  &.published {
+    background: var(--yellow);
+    color: var(--on-yellow);
+  }
+}
+
+.builder-notice {
+  font-weight: 600;
+}
+
+/* Save dialog */
+.builder-save {
+  max-width: 460px;
+  text-align: left;
+}
+
+.builder-changes {
+  margin: 8px 0;
+  padding-left: 1.2em;
+}
+
+.builder-warning {
+  padding: 8px 12px;
+  border-left: 6px solid var(--red);
+  background: var(--canvas);
+  font-weight: 600;
+}
+
+.builder-error ul {
+  margin: 4px 0 0;
+  padding-left: 1.2em;
+  font-weight: 500;
+}
+
+/* Schedule: published days fade, queued are blue, empty ones are framed. */
+.builder-schedule-summary {
+  max-width: 320px;
+  margin: 0 auto 8px;
+  font-size: 14px;
+}
+
+/* In the schedule, blue only ever means queued: the player's "selected"
+   blue becomes a focus outline, and today is bold rather than framed. */
+.builder-schedule .react-datepicker {
+  .react-datepicker__day--keyboard-selected:not(.day-queued) {
+    background: transparent !important;
+    color: inherit !important;
+  }
+
+  .react-datepicker__day--keyboard-selected:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+  }
+
+  .react-datepicker__day--today {
+    box-shadow: none;
+    font-weight: 800;
+    text-decoration: underline;
+  }
+
+  .day-published {
+    background: var(--canvas);
+    color: var(--muted);
+  }
+
+  .day-queued {
+    background: var(--blue) !important;
+    color: var(--on-blue) !important;
+    font-weight: 700;
+  }
+
+  .day-empty {
+    outline: 2px dashed var(--muted);
+    outline-offset: -3px;
+  }
+}
+
+.builder-legend {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  span {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--muted);
+  }
+
+  .day-published {
+    background: var(--canvas);
+  }
+
+  .day-queued {
+    background: var(--blue);
+  }
+
+  .day-empty {
+    border: 2px dashed var(--muted);
+  }
+}
