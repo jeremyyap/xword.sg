@@ -6,8 +6,13 @@ A React app that shows one puzzle per day, published at 10am Singapore
 time. Progress is kept in the browser and, for logged-in players, synced
 to the server every 30 seconds so it follows them across devices.
 
-The code is MIT-licensed (see [LICENSE](LICENSE)). Puzzles and word lists
-aren't part of the repo and aren't covered by it.
+To build your own crossword grids with this code, with or without an AI
+assistant, see [docs/grids.md](docs/grids.md).
+
+The code is MIT-licensed (see [LICENSE](LICENSE)). Puzzles and the private
+word list aren't part of the repo. `public/wordlists/spreadthewordlist.dict`
+is [Spread the Wordlist](https://www.spreadthewordlist.com) by Brooke Husic
+and Enrique Henestroza Anguiano, under CC BY-NC-SA 4.0, not the MIT licence.
 
 ## Development
 
@@ -83,13 +88,22 @@ environment.
 
 `/builder/` is a puzzle editor (`builder/index.html`, `src/builder/`),
 built as its own page, so none of its code loads for players. It builds grids
-up to 15x15:
+up to 15x15.
+
+Anyone can use it without logging in. Public visitors get editing, fill
+help, checks, Preview and Export, with drafts and their word list kept in
+their own browser. Their word list starts as Spread the Wordlist
+(`public/wordlists/spreadthewordlist.dict`, CC BY-NC-SA 4.0, credited in
+the builder), and they can load their own. Logging in as an editor adds
+the schedule, saving and publishing, past clues and the private shared word
+list; those are marked _(editors)_ below, and the API refuses them to
+anyone else.
 
 - **Editing:** black squares (mirrored through the centre by default),
   letters, circled squares and clues, with undo.
-- **Schedule:** a calendar of published, queued and empty days. Open any
+- **Schedule** _(editors)_: a calendar of published, queued and empty days. Open any
   of them, or start a puzzle for an empty one.
-- **Save:** queue the puzzle for its date, move it to another date, take
+- **Save** _(editors)_: queue the puzzle for its date, move it to another date, take
   it out of the queue, or update a published puzzle in place. Before
   saving, it says what changes, and warns when an edit to a live puzzle
   could upset players' progress. Saves overwrite; there's no history.
@@ -105,10 +119,12 @@ up to 15x15:
     one at a time, previewed in the grid, and use the one you like. When
     few squares are left it lists every possible fill, best first;
     otherwise it shows samples, each avoiding the last ones' words;
-  - each answer's score, to change, and its past clues, to reuse;
+  - each answer's score, to change, and its past clues, to reuse
+    _(editors)_;
   - the grid's answers that aren't in the list.
 - **Word list:** search it (`K?A?U` for patterns), rescore, add and remove
-  words, then save. Also download it, or restore an earlier version.
+  words, then save. Also download it, and restore an earlier version
+  _(editors)_ or load your own list _(public)_.
 
 Drafts are kept in the browser until saved. A CloudFront function
 (`terraform/functions/pages.js`) serves `/builder/` from its
@@ -152,7 +168,8 @@ node scripts/grid.ts fill "#..../...../LAKSA/...../....#" --clean
 node scripts/grid.ts save "#COAT/ERASE/LAKSA/KNEEL/SENT#" laksa.json
 ```
 
-`node scripts/grid.ts --help` lists the commands.
+`node scripts/grid.ts --help` lists the commands, and
+[docs/grids.md](docs/grids.md) is a guide for anyone (with any word list).
 
 `npm test --prefix lambda_builder` tests the API. In development,
 `localStorage["xwordsg:builder:dev-token"]` stands in for a login; production

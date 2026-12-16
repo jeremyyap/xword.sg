@@ -782,6 +782,24 @@
   margin: 8px 0;
 }
 
+/* A file input dressed as a button. */
+.wordlist-file {
+  position: relative;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+}
+
 .wordlist-versions ul {
   max-height: 30vh;
   margin: 0 0 8px;

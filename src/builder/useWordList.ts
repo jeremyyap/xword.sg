@@ -4,23 +4,40 @@ import {
   type BuilderApi,
   type PastClue,
   type WordChange,
-  type WordListState,
 } from "./api";
 import type { FillList, FillResult, FillSlot } from "./autofill";
 import type { WorkerRequest } from "./autofill.worker";
+import {
+  clearLocalList,
+  DEFAULT_LIST_NAME,
+  fetchDefaultList,
+  readLocalList,
+  writeLocalList,
+} from "./localList";
 import { serializeWordList, WordIndex } from "./words";
 
 export type WordListStatus = "loading" | "ready" | "missing" | "error";
 
+export type WordListInfo = {
+  // When it was last saved: to the server, or (public) in this browser.
+  updatedAt: string | null;
+  name: string;
+  // Public only: the visitor's own copy (edited or loaded from a file)
+  // rather than the default list.
+  own: boolean;
+};
+
 // Changes go to the server in batches of this many (the API takes 64 KB).
 const BATCH = 1000;
 
-// The private word list: loaded once through a signed link, edited here
-// straight away, and saved in batches when asked.
-export function useWordList(api: BuilderApi) {
+// The word list. For editors (api given) it's the private shared list:
+// loaded once through a signed link, edited here straight away, and saved to
+// the server in batches when asked. For public visitors (api null) it's
+// Spread the Wordlist, or their own copy kept in this browser.
+export function useWordList(api: BuilderApi | null) {
   const [status, setStatus] = useState<WordListStatus>("loading");
   const [index, setIndex] = useState<WordIndex | null>(null);
-  const [state, setState] = useState<WordListState | null>(null);
+  const [state, setState] = useState<WordListInfo | null>(null);
   const [count, setCount] = useState(0);
   // Bumped on every edit, so views of the index re-render.
   const [version, setVersion] = useState(0);
@@ -51,20 +68,39 @@ export function useWordList(api: BuilderApi) {
     };
   }, []);
 
+  // The list's text and what to say about it.
+  const fetchList = useCallback(async (): Promise<{
+    text: string;
+    info: WordListInfo;
+  }> => {
+    if (!api) {
+      const own = await readLocalList().catch(() => null);
+      if (own) {
+        return {
+          text: own.text,
+          info: { updatedAt: own.savedAt, name: own.name, own: true },
+        };
+      }
+      return {
+        text: await fetchDefaultList(),
+        info: { updatedAt: null, name: DEFAULT_LIST_NAME, own: false },
+      };
+    }
+    const { url, updatedAt } = await api.wordList();
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`The word list didn't download (${response.status}).`);
+    }
+    return {
+      text: await response.text(),
+      info: { updatedAt, name: "xwordsg", own: false },
+    };
+  }, [api]);
+
   // Loads the list. Status starts as "loading"; reload sets it again.
   const load = useCallback(
     () =>
-      api
-        .wordList()
-        .then(async ({ url, ...info }) => {
-          const response = await fetch(url);
-          if (!response.ok) {
-            throw new Error(
-              `The word list didn't download (${response.status}).`,
-            );
-          }
-          return { text: await response.text(), info };
-        })
+      fetchList()
         .then(({ text, info }) => {
           const loaded = WordIndex.fromText(text);
           setIndex(loaded);
@@ -85,7 +121,7 @@ export function useWordList(api: BuilderApi) {
             );
           }
         }),
-    [api],
+    [fetchList],
   );
 
   useEffect(() => {
@@ -106,16 +142,41 @@ export function useWordList(api: BuilderApi) {
   );
 
   const save = useCallback(async () => {
-    if (pending.size === 0) return;
+    if (pending.size === 0 || !index) return;
     setSaving(true);
     setError(null);
+    if (!api) {
+      // Public: the whole list, as edited, into this browser.
+      try {
+        const savedAt = new Date().toISOString();
+        const name = state?.own
+          ? state.name
+          : `${state?.name ?? "List"}, edited`;
+        await writeLocalList({
+          text: serializeWordList(index.scores),
+          name,
+          savedAt,
+        });
+        setState({ updatedAt: savedAt, name, own: true });
+        setPending(new Map());
+      } catch {
+        setError("Saving the word list in this browser failed.");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     const changes: WordChange[] = [...pending].map(([word, score]) =>
       score === null ? { word, remove: true } : { word, score },
     );
     try {
       for (let i = 0; i < changes.length; i += BATCH) {
         const result = await api.changeWords(changes.slice(i, i + BATCH));
-        setState({ updatedAt: result.updatedAt });
+        setState((s) => ({
+          name: s?.name ?? "xwordsg",
+          own: false,
+          updatedAt: result.updatedAt,
+        }));
         // Drop what's saved, keeping anything edited meanwhile.
         const saved = changes.slice(i, i + BATCH);
         setPending((current) => {
@@ -134,12 +195,13 @@ export function useWordList(api: BuilderApi) {
     } finally {
       setSaving(false);
     }
-  }, [api, pending]);
+  }, [api, index, pending, state]);
 
   // Makes an earlier saved version current (see WordListDialog).
   const restore = useCallback(
     async (versionId: string) => {
       setError(null);
+      if (!api) return;
       try {
         await api.restoreWords(versionId);
         setStatus("loading");
@@ -160,10 +222,35 @@ export function useWordList(api: BuilderApi) {
     });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "xwordsg.dict";
+    link.download = api ? "xwordsg.dict" : "wordlist.dict";
     link.click();
     URL.revokeObjectURL(link.href);
-  }, [index]);
+  }, [api, index]);
+
+  // Public: use a list from a file instead (kept in this browser), or go
+  // back to the default. Unsaved edits are dropped either way.
+  const openFile = useCallback(
+    async (text: string, name: string) => {
+      if (api) return;
+      const words = WordIndex.fromText(text).scores.size;
+      if (words === 0) {
+        setError(`${name} has no "WORD;score" lines.`);
+        return;
+      }
+      setError(null);
+      await writeLocalList({ text, name, savedAt: new Date().toISOString() });
+      setStatus("loading");
+      await load();
+    },
+    [api, load],
+  );
+
+  const openDefault = useCallback(async () => {
+    if (api) return;
+    await clearLocalList();
+    setStatus("loading");
+    await load();
+  }, [api, load]);
 
   const autofill = useCallback(
     (grid: string[][], slots: FillSlot[], minScore: number, avoid?: string[]) =>
@@ -207,6 +294,9 @@ export function useWordList(api: BuilderApi) {
     save,
     restore,
     download,
+    openFile,
+    openDefault,
+    shared: api !== null,
     autofill,
     listFills,
     reload: () => {
@@ -219,13 +309,12 @@ export function useWordList(api: BuilderApi) {
 
 export type WordList = ReturnType<typeof useWordList>;
 
-// Every clue used so far, by answer.
-export function usePastClues(api: BuilderApi) {
+// Every clue used so far, by answer (editors only: none for the public).
+export function usePastClues(api: BuilderApi | null) {
   const [clues, setClues] = useState<Record<string, PastClue[]> | null>(null);
   const reload = useCallback(
     () =>
-      api
-        .clues()
+      (api ? api.clues() : Promise.resolve({ clues: {} }))
         .then((result) => setClues(result.clues))
         .catch(() => setClues((current) => current ?? {})),
     [api],

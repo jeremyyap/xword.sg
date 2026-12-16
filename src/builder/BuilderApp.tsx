@@ -88,10 +88,15 @@ const isTextField = (target: EventTarget | null) =>
     ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 type Props = {
-  api: BuilderApi;
-  // Who's logged in, shown beside Log out.
-  account: string;
-  onLogOut: () => void;
+  // The builder API, for editors. null is the public builder: no saving,
+  // schedule or past clues, and a word list kept in the browser.
+  api: BuilderApi | null;
+  // Who's logged in, shown beside Log out; null if nobody is.
+  account: string | null;
+  // A logged-in account that isn't an editor: its ID, to add if it should be.
+  accountId?: string;
+  onLogIn?: () => void;
+  onLogOut?: () => void;
 };
 
 // Whether a draft differs from the copy it was opened from or saved as.
@@ -100,10 +105,21 @@ const hasUnsavedChanges = (draft: Draft) =>
   draft.source.date !== draft.title ||
   JSON.stringify(toIpuz(draft)) !== JSON.stringify(draft.source.puzzle);
 
-export default function BuilderApp({ api, account, onLogOut }: Props) {
+export default function BuilderApp({
+  api,
+  account,
+  accountId,
+  onLogIn,
+  onLogOut,
+}: Props) {
+  const editor = api !== null;
+  // Puzzles the public makes aren't by xwordsg's editors.
+  const blankDraft = (width: number, height: number) =>
+    editor ? newDraft(width, height) : newDraft(width, height, "");
   const [history, setHistory] = useState<History>(() =>
-    startHistory(loadCurrentDraft() ?? newDraft(5, 5)),
+    startHistory(loadCurrentDraft() ?? blankDraft(5, 5)),
   );
+  const [copiedId, setCopiedId] = useState(false);
   const draft = history.present;
   const [selection, setSelection] = useState<CellSelection>({
     row: 0,
@@ -131,14 +147,14 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
 
   const loadSchedule = useCallback(
     () =>
-      api
-        .schedule()
+      (api ? api.schedule() : Promise.reject(new Error("public")))
         .then((result) => {
           setSchedule(result);
           setScheduleError(null);
           return result;
         })
         .catch((e) => {
+          if (!api) return null;
           setScheduleError(
             e instanceof ApiError ? e.message : "The schedule can't be loaded.",
           );
@@ -148,11 +164,18 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
   );
 
   useEffect(() => {
-    loadSchedule();
-  }, [loadSchedule]);
+    if (api) loadSchedule();
+  }, [api, loadSchedule]);
 
   const numbering = useMemo(() => numberGrid(draft.cells), [draft.cells]);
-  const issues = useMemo(() => checkDraft(draft), [draft]);
+  // The public has no publish date to choose.
+  const issues = useMemo(
+    () =>
+      checkDraft(draft).filter(
+        (issue) => editor || !/publish date/.test(issue.message),
+      ),
+    [draft, editor],
+  );
   const errors = issues.filter((issue) => issue.level === "error");
 
   const activeSlot = slotAt(
@@ -408,6 +431,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
   // Opens the saved puzzle for a date. A draft of it with changes that
   // haven't been saved is offered first, rather than silently replaced.
   const openFromServer = async (date: string): Promise<string | null> => {
+    if (!api) return "Log in as an editor to open saved puzzles.";
     try {
       const { status, puzzle } = await api.get(date);
       const saved = normalizeIpuz(puzzle, date);
@@ -442,6 +466,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
   const removeFromQueue = async () => {
     const source = draft.source;
     if (
+      !api ||
       !source ||
       !confirm(
         `Remove the puzzle queued for ${humanDate(source.date)}? It stays here as a draft.`,
@@ -654,31 +679,35 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
         >
           <IconFolderOpen size={22} /> Open
         </button>
-        <button
-          type="button"
-          className="plain-button builder-action"
-          onClick={() => {
-            setDialog("schedule");
-            loadSchedule();
-          }}
-        >
-          <IconCalendarEvent size={22} /> Schedule
-        </button>
-        <button
-          type="button"
-          className="plain-button builder-action builder-save-action"
-          disabled={errors.length > 0 || !unsaved || !savePlan}
-          title={
-            errors.length > 0
-              ? "Fix the checks below first"
-              : !unsaved
-                ? "No changes to save"
-                : undefined
-          }
-          onClick={() => setDialog("save")}
-        >
-          <IconDeviceFloppy size={22} /> Save
-        </button>
+        {editor && (
+          <>
+            <button
+              type="button"
+              className="plain-button builder-action"
+              onClick={() => {
+                setDialog("schedule");
+                loadSchedule();
+              }}
+            >
+              <IconCalendarEvent size={22} /> Schedule
+            </button>
+            <button
+              type="button"
+              className="plain-button builder-action builder-save-action"
+              disabled={errors.length > 0 || !unsaved || !savePlan}
+              title={
+                errors.length > 0
+                  ? "Fix the checks below first"
+                  : !unsaved
+                    ? "No changes to save"
+                    : undefined
+              }
+              onClick={() => setDialog("save")}
+            >
+              <IconDeviceFloppy size={22} /> Save
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="plain-button builder-action"
@@ -696,16 +725,29 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
       </header>
 
       <div className="builder-bar">
-        <label className="builder-field">
-          <span>Date</span>
-          <input
-            type="date"
-            value={draft.title}
-            onChange={(e) =>
-              editInPlace((d) => ({ ...d, title: e.target.value }))
-            }
-          />
-        </label>
+        {editor ? (
+          <label className="builder-field">
+            <span>Date</span>
+            <input
+              type="date"
+              value={draft.title}
+              onChange={(e) =>
+                editInPlace((d) => ({ ...d, title: e.target.value }))
+              }
+            />
+          </label>
+        ) : (
+          <label className="builder-field builder-author">
+            <span>Title</span>
+            <input
+              type="text"
+              value={draft.title}
+              onChange={(e) =>
+                editInPlace((d) => ({ ...d, title: e.target.value }))
+              }
+            />
+          </label>
+        )}
         <label className="builder-field builder-author">
           <span>Author</span>
           <input
@@ -730,27 +772,65 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
           Symmetric blocks
         </label>
         <span className="builder-account">
-          {account}{" "}
-          <button
-            type="button"
-            className="plain-button link-button"
-            onClick={onLogOut}
-          >
-            Log out
-          </button>
+          {account ? (
+            <>
+              {account}
+              {accountId && (
+                <>
+                  {" "}
+                  (not an editor:{" "}
+                  <button
+                    type="button"
+                    className="plain-button link-button"
+                    title={accountId}
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(accountId)
+                        .then(() => setCopiedId(true))
+                    }
+                  >
+                    {copiedId ? "ID copied" : "copy ID"}
+                  </button>
+                  )
+                </>
+              )}{" "}
+              <button
+                type="button"
+                className="plain-button link-button"
+                onClick={onLogOut}
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="plain-button link-button"
+              onClick={onLogIn}
+            >
+              Editor log in
+            </button>
+          )}
         </span>
       </div>
 
       <div className="builder-status" role="status">
-        <span
-          className={classNames("builder-status-chip", draft.source?.status)}
-        >
-          {draft.source
-            ? `${draft.source.status === "published" ? "Published" : "Queued"} · ${humanDate(draft.source.date)}`
-            : "Not scheduled"}
-        </span>
-        {draft.source && unsaved && <span>Unsaved changes</span>}
-        {draft.source?.status === "queued" &&
+        {editor ? (
+          <span
+            className={classNames("builder-status-chip", draft.source?.status)}
+          >
+            {draft.source
+              ? `${draft.source.status === "published" ? "Published" : "Queued"} · ${humanDate(draft.source.date)}`
+              : "Not scheduled"}
+          </span>
+        ) : (
+          <span className="builder-status-chip">
+            {draft.width}×{draft.height} puzzle
+          </span>
+        )}
+        {editor && draft.source && unsaved && <span>Unsaved changes</span>}
+        {editor &&
+          draft.source?.status === "queued" &&
           draft.source.date === draft.title && (
             <button
               type="button"
@@ -889,7 +969,9 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
       <section className="builder-issues" aria-label="Checks">
         <h2 className={classNames({ ready: errors.length === 0 })}>
           {errors.length === 0
-            ? "Ready to publish"
+            ? editor
+              ? "Ready to publish"
+              : "Ready"
             : `${errors.length} thing${errors.length === 1 ? "" : "s"} to fix`}
         </h2>
         <ul>
@@ -918,8 +1000,10 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
         </ul>
         <p className="builder-help">
           Type to fill. <kbd>.</kbd> or <kbd>Space</kbd> toggles a block,{" "}
-          <kbd>Enter</kbd> switches direction, arrows move. Drafts are kept in
-          this browser until you Save.
+          <kbd>Enter</kbd> switches direction, arrows move.{" "}
+          {editor
+            ? "Drafts are kept in this browser until you Save."
+            : "Drafts are kept in this browser; Export saves the puzzle as an ipuz file."}
         </p>
       </section>
 
@@ -927,7 +1011,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
         <NewDialog
           date={newFor}
           onCreate={(width, height) =>
-            openDraft({ ...newDraft(width, height), title: newFor ?? "" })
+            openDraft({ ...blankDraft(width, height), title: newFor ?? "" })
           }
           onHide={() => {
             setDialog(null);
@@ -939,11 +1023,11 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
         <OpenDialog
           currentId={draft.id}
           onOpen={openDraft}
-          onOpenDate={openFromServer}
+          onOpenDate={editor ? openFromServer : undefined}
           onHide={() => setDialog(null)}
         />
       )}
-      {dialog === "schedule" && (
+      {dialog === "schedule" && editor && (
         <ScheduleDialog
           schedule={schedule}
           error={scheduleError}
@@ -958,7 +1042,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
           onHide={() => setDialog(null)}
         />
       )}
-      {dialog === "save" && savePlan && (
+      {dialog === "save" && api && savePlan && (
         <SaveDialog
           api={api}
           draft={draft}

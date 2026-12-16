@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import Modal from "../Modal";
 import { ApiError, type BuilderApi, type WordListVersion } from "./api";
+import { DEFAULT_LIST_NAME } from "./localList";
 import type { WordList } from "./useWordList";
 import { DEFAULT_NEW_SCORE, scoreLabel } from "./words";
 
@@ -23,7 +24,8 @@ export default function WordListDialog({
   words,
   onHide,
 }: {
-  api: BuilderApi;
+  // null for the public builder: their list is kept in this browser.
+  api: BuilderApi | null;
   words: WordList;
   onHide: () => void;
 }) {
@@ -62,6 +64,7 @@ export default function WordListDialog({
     index.score(term) === undefined;
 
   const showVersions = () => {
+    if (!api) return;
     setVersions("loading");
     api.wordListVersions().then(
       (result) => setVersions(result.versions),
@@ -88,9 +91,21 @@ export default function WordListDialog({
       <h3>Word list</h3>
       <div className="wordlist">
         <p className="builder-note">
-          {words.count.toLocaleString()} words. Saved{" "}
-          {when(words.state?.updatedAt ?? null)}. Scores: 50+ clean, 40s fine,
-          below 40 not suggested, 0 never used.
+          {api ? (
+            <>
+              {words.count.toLocaleString()} words. Saved{" "}
+              {when(words.state?.updatedAt ?? null)}.
+            </>
+          ) : (
+            <>
+              {words.state?.name ?? "The list"}: {words.count.toLocaleString()}{" "}
+              words
+              {words.state?.own
+                ? `, kept in this browser since ${when(words.state.updatedAt)}.`
+                : "."}
+            </>
+          )}{" "}
+          Scores: 50+ clean, 40s fine, below 40 not suggested, 0 never used.
         </p>
         <input
           type="search"
@@ -172,18 +187,69 @@ export default function WordListDialog({
           >
             Download list
           </button>
-          <button
-            type="button"
-            className="plain-button builder-tool"
-            aria-expanded={versions !== null}
-            onClick={() =>
-              versions === null ? showVersions() : setVersions(null)
-            }
-          >
-            Earlier versions
-          </button>
+          {api ? (
+            <button
+              type="button"
+              className="plain-button builder-tool"
+              aria-expanded={versions !== null}
+              onClick={() =>
+                versions === null ? showVersions() : setVersions(null)
+              }
+            >
+              Earlier versions
+            </button>
+          ) : (
+            <>
+              <label className="plain-button builder-tool wordlist-file">
+                Use your own list…
+                <input
+                  type="file"
+                  accept=".dict,.txt,text/plain"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (
+                      words.pending.size === 0 ||
+                      confirm("Drop your unsaved word list changes?")
+                    ) {
+                      await words.openFile(await file.text(), file.name);
+                    }
+                  }}
+                />
+              </label>
+              {words.state?.own && (
+                <button
+                  type="button"
+                  className="plain-button builder-tool"
+                  onClick={() => {
+                    if (
+                      confirm(
+                        `Go back to ${DEFAULT_LIST_NAME}? Your list in this browser (${words.state?.name}) is deleted: Download it first to keep it.`,
+                      )
+                    ) {
+                      words.openDefault();
+                    }
+                  }}
+                >
+                  Use {DEFAULT_LIST_NAME}
+                </button>
+              )}
+            </>
+          )}
         </div>
-        {versions === null ? (
+        {!api ? (
+          <p className="builder-note">
+            Your list and its changes stay in this browser; Download keeps a
+            copy. A list is one <code>WORD;score</code> per line.{" "}
+            <a href="https://www.spreadthewordlist.com">{DEFAULT_LIST_NAME}</a>{" "}
+            is by Brooke Husic and Enrique Henestroza Anguiano, licensed{" "}
+            <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
+              CC BY-NC-SA 4.0
+            </a>
+            .
+          </p>
+        ) : versions === null ? (
           <p className="builder-note">
             Each save keeps the version it replaced; the last 30 can be
             restored.

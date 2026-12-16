@@ -52,6 +52,7 @@ locals {
     "svg"   = "image/svg+xml"
     "png"   = "image/png"
     "ico"   = "image/x-icon"
+    "dict"  = "text/plain; charset=utf-8"
   }
 }
 
@@ -284,7 +285,9 @@ resource "aws_cloudfront_distribution" "site" {
   aliases = [var.domain]
 
   default_cache_behavior {
-    cache_policy_id        = "658327ea-f89d-4fab-a63d-7e88639e58f6" # CachingOptimized
+    cache_policy_id = "658327ea-f89d-4fab-a63d-7e88639e58f6" # CachingOptimized
+    # gzip or Brotli for text, e.g. the builder's 4 MB public word list
+    compress               = true
     cached_methods         = ["GET", "HEAD"]
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
     viewer_protocol_policy = "redirect-to-https"

@@ -63,11 +63,16 @@ export const slotKey = (direction: Direction, row: number, col: number) =>
 const newId = () =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-export function newDraft(width: number, height: number): Draft {
+// author: blank for public visitors; the editors' default otherwise.
+export function newDraft(
+  width: number,
+  height: number,
+  author = DEFAULT_AUTHOR,
+): Draft {
   return {
     id: newId(),
     title: "",
-    author: DEFAULT_AUTHOR,
+    author,
     width,
     height,
     cells: Array.from({ length: height }, () =>

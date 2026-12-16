@@ -9,7 +9,8 @@ type Props = {
   currentId: string;
   onOpen: (draft: Draft) => void;
   // Opens the saved puzzle for a date; resolves to an error message, if any.
-  onOpenDate: (date: string) => Promise<string | null>;
+  // Editors only.
+  onOpenDate?: (date: string) => Promise<string | null>;
   onHide: () => void;
 };
 
@@ -32,7 +33,7 @@ export default function OpenDialog({
   const openByDate = async () => {
     setError(null);
     setLoading(true);
-    const problem = await onOpenDate(date);
+    const problem = onOpenDate ? await onOpenDate(date) : null;
     setLoading(false);
     if (problem) {
       setError(problem);
@@ -52,23 +53,27 @@ export default function OpenDialog({
     <Modal onHide={onHide}>
       <h3>Open</h3>
 
-      <h4 className="builder-subhead">Published or queued puzzle</h4>
-      <div className="builder-row">
-        <input
-          type="date"
-          value={date}
-          aria-label="Publish date"
-          onChange={(e) => setDate(e.target.value)}
-        />
-        <button
-          type="button"
-          className="plain-button builder-tool"
-          disabled={!date || loading}
-          onClick={openByDate}
-        >
-          {loading ? "Opening…" : "Open"}
-        </button>
-      </div>
+      {onOpenDate && (
+        <>
+          <h4 className="builder-subhead">Published or queued puzzle</h4>
+          <div className="builder-row">
+            <input
+              type="date"
+              value={date}
+              aria-label="Publish date"
+              onChange={(e) => setDate(e.target.value)}
+            />
+            <button
+              type="button"
+              className="plain-button builder-tool"
+              disabled={!date || loading}
+              onClick={openByDate}
+            >
+              {loading ? "Opening…" : "Open"}
+            </button>
+          </div>
+        </>
+      )}
 
       <h4 className="builder-subhead">ipuz file</h4>
       <input

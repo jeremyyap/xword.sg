@@ -5,8 +5,10 @@ import BuilderApp from "./BuilderApp";
 
 const BUILDER_URL = `${window.location.origin}/builder/`;
 
-// The builder is only for its editors: log in, then the API says whether
-// this account is one (BUILDER_ADMINS in terraform/builder.tf).
+// Anyone can use the builder; logging in as one of its editors
+// (BUILDER_ADMINS in terraform/builder.tf) adds saving, the schedule and the
+// shared word list. Everyone else gets the public builder: drafts and word
+// list in their own browser, and Export to keep a puzzle.
 export default function Access() {
   const { isLoading, isAuthenticated, loginWithRedirect, logout, user } =
     useAuth0();
@@ -14,7 +16,6 @@ export default function Access() {
   const signedIn = devToken() !== null || isAuthenticated;
   const [me, setMe] = useState<{ sub: string; admin: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!signedIn) {
@@ -36,31 +37,20 @@ export default function Access() {
     };
   }, [signedIn, api]);
 
+  const logIn = () =>
+    loginWithRedirect({ authorizationParams: { redirect_uri: BUILDER_URL } });
   const logOut = () => logout({ logoutParams: { returnTo: BUILDER_URL } });
 
-  if (!signedIn) {
+  // Wait to know which builder to show, rather than switch under the user.
+  if (!signedIn && isLoading) {
     return (
       <Gate>
-        {isLoading ? (
-          <p>Checking your login…</p>
-        ) : (
-          <>
-            <p>The builder is for xwordsg&rsquo;s puzzle editors.</p>
-            <button
-              type="button"
-              className="plain-button back-to-latest"
-              onClick={() =>
-                loginWithRedirect({
-                  authorizationParams: { redirect_uri: BUILDER_URL },
-                })
-              }
-            >
-              Log in
-            </button>
-          </>
-        )}
+        <p>Loading…</p>
       </Gate>
     );
+  }
+  if (!signedIn) {
+    return <BuilderApp api={null} account={null} onLogIn={logIn} />;
   }
   if (error) {
     return (
@@ -83,41 +73,20 @@ export default function Access() {
       </Gate>
     );
   }
+  const account = user?.email ?? me.sub;
   if (!me.admin) {
+    // Logged in but not an editor: the public builder, with the account ID
+    // to add to BUILDER_ADMINS if it should be one.
     return (
-      <Gate>
-        <p>
-          {user?.email ? `${user.email} isn't` : "This account isn't"} set up to
-          use the builder yet. Its account ID is:
-        </p>
-        <p className="builder-account-id">
-          <code>{me.sub}</code>{" "}
-          <button
-            type="button"
-            className="plain-button builder-tool"
-            onClick={() =>
-              navigator.clipboard.writeText(me.sub).then(() => setCopied(true))
-            }
-          >
-            {copied ? "Copied" : "Copy"}
-          </button>
-        </p>
-        <p className="builder-note">
-          To allow it, add the ID to BUILDER_ADMINS and deploy.
-        </p>
-        <button
-          type="button"
-          className="plain-button link-button"
-          onClick={logOut}
-        >
-          Log out
-        </button>
-      </Gate>
+      <BuilderApp
+        api={null}
+        account={account}
+        accountId={me.sub}
+        onLogOut={logOut}
+      />
     );
   }
-  return (
-    <BuilderApp api={api} account={user?.email ?? me.sub} onLogOut={logOut} />
-  );
+  return <BuilderApp api={api} account={account} onLogOut={logOut} />;
 }
 
 function Gate({ children }: { children: ReactNode }) {
