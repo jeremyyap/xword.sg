@@ -1,6 +1,6 @@
 // Runs autofill off the main thread, so the page stays responsive. Keeps its
 // own copy of the word list, kept in step with the builder's edits.
-import { autofill, type FillSlot, listFills } from "./autofill";
+import { autofill, canFill, type FillSlot, listFills } from "./autofill";
 import { parseWordList, WordIndex } from "./words";
 
 export type WorkerRequest =
@@ -14,6 +14,19 @@ export type WorkerRequest =
       slots: FillSlot[];
       minScore: number;
       avoid?: string[];
+    }
+  | {
+      // Which words, placed in `cells`, still leave a fill of the grid.
+      type: "check";
+      id: number;
+      grid: string[][];
+      slots: FillSlot[];
+      minScore: number;
+      cells: [number, number][];
+      words: string[];
+      // Per word; the grid as it is (`base`) gets four times as long.
+      timeLimitMs: number;
+      base: boolean;
     }
   | {
       type: "list";
@@ -64,6 +77,22 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       { avoid: new Set(message.avoid ?? []) },
     );
     self.postMessage({ id: message.id, result });
+  } else if (message.type === "check") {
+    const index = indexFor(message.minScore);
+    const { grid, slots, cells, words, timeLimitMs } = message;
+    // If the grid can't be filled as it is, no word is to blame.
+    const base = message.base
+      ? canFill(index, grid, slots, timeLimitMs * 4)
+      : null;
+    const results =
+      base === false
+        ? words.map(() => null)
+        : words.map((word) => {
+            const letters = grid.map((row) => [...row]);
+            cells.forEach(([r, c], k) => (letters[r][c] = word[k]));
+            return canFill(index, letters, slots, timeLimitMs);
+          });
+    self.postMessage({ id: message.id, result: { base, results } });
   } else if (message.type === "list") {
     const result = listFills(
       indexFor(message.minScore),

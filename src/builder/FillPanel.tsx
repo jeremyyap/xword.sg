@@ -1,5 +1,5 @@
 import classNames from "classnames";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PastClue } from "./api";
 import type { BrowsedFill } from "./BuilderApp";
 import { humanDate } from "./dates";
@@ -12,10 +12,20 @@ import {
   scoreLabel,
 } from "./words";
 
-// Suggestions shown, and how many candidates get the crossing check (so
-// workable words further down the list can come first).
-const SHOWN = 150;
-const CHECKED = 2000;
+// Suggestions shown at first, and added by each "Show more".
+const SHOWN = 30;
+
+// FNV-1a: a quick, stable hash for shuffling.
+const hash = (text: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+};
+// Suggestions searched per request to the fill worker.
+const BATCH = 10;
 
 // Quick scores for the current answer.
 const SCORE_CHOICES = [
@@ -75,6 +85,9 @@ export default function FillPanel({
   onOpenWordList,
 }: Props) {
   const [cleanOnly, setCleanOnly] = useState(false);
+  // How many suggestions to show, for the answer and letters they were
+  // asked for; a new answer or letter starts again at SHOWN.
+  const [more, setMore] = useState<{ key: string; count: number } | null>(null);
   const { index, version } = words;
   const slots = useMemo(
     () => [...numbering.across, ...numbering.down],
@@ -106,6 +119,8 @@ export default function FillPanel({
   const patternKey = activeSlot
     ? activeSlot.cells.map(([r, c]) => draft.cells[r][c].letter || "?").join("")
     : null;
+  const moreKey = activeSlot ? `${activeSlot.key}:${patternKey}` : "";
+  const shownCount = more?.key === moreKey ? more.count : SHOWN;
   const pattern: Pattern | null = patternKey
     ? [...patternKey].map((l) => (l === "?" ? "" : l))
     : null;
@@ -136,9 +151,8 @@ export default function FillPanel({
       return allowed;
     });
     const list = index
-      .matches(pattern, CHECKED + inGrid.size)
+      .matches(pattern)
       .filter((word) => !inGrid.has(word))
-      .slice(0, CHECKED)
       .map((word) => {
         // Does this word leave every crossing answer something to fit?
         const blocked = crossings.some(
@@ -148,15 +162,98 @@ export default function FillPanel({
           word,
           score: index.score(word) ?? 0,
           penalty: index.penalty(word),
+          rank: index.rank(word),
+          // Shuffles words of the same rank, the same way each time for this
+          // answer and these letters, so the list doesn't jump about.
+          shuffle: hash(`${moreKey}:${word}`),
           blocked,
         };
       });
-    // Workable words first, each group still best first.
-    list.sort((a, b) => Number(a.blocked) - Number(b.blocked));
-    return { total, list: list.slice(0, SHOWN) };
+    // Workable words first, then best first, in a shuffled order within
+    // each rank (rather than alphabetical).
+    list.sort(
+      (a, b) =>
+        Number(a.blocked) - Number(b.blocked) ||
+        b.rank - a.rank ||
+        a.shuffle - b.shuffle,
+    );
+    return { total, available: list.length, list: list.slice(0, shownCount) };
     // version: the index changes in place when words are edited.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, version, activeSlot, patternKey, slots, draft.cells, inGrid]);
+  }, [
+    index,
+    version,
+    activeSlot,
+    patternKey,
+    slots,
+    draft.cells,
+    inGrid,
+    shownCount,
+    moreKey,
+  ]);
+
+  // The quick check above only looks at crossing answers. In the background,
+  // search the whole grid for each suggestion left and strike those that
+  // leave no fill at all.
+  const [deep, setDeep] = useState<{
+    for: typeof suggestions;
+    base: boolean | null;
+    dead: Set<string>;
+  } | null>(null);
+  const { checkWords } = words;
+  useEffect(() => {
+    if (!suggestions || !activeSlot) return;
+    const candidates = suggestions.list
+      .filter((s) => !s.blocked)
+      .map((s) => s.word);
+    if (candidates.length === 0) return;
+    let stale = false;
+    const grid = draft.cells.map((row) =>
+      row.map((cell) => (cell.block ? "#" : cell.letter)),
+    );
+    const fillSlots = slots.map((slot) => ({ cells: slot.cells }));
+    // In small batches after a short pause, so typing doesn't queue up
+    // searches, and results show as they come.
+    const run = async () => {
+      const dead = new Set<string>();
+      let base: boolean | null = null;
+      for (let at = 0; at < candidates.length && !stale; at += BATCH) {
+        const words = candidates.slice(at, at + BATCH);
+        const result = await checkWords(
+          grid,
+          fillSlots,
+          activeSlot.cells,
+          words,
+          at === 0,
+        );
+        if (stale) return;
+        if (at === 0) base = result.base;
+        if (base === false) {
+          setDeep({ for: suggestions, base, dead });
+          return;
+        }
+        words.forEach((word, i) => {
+          if (result.results[i] === false) dead.add(word);
+        });
+        setDeep({ for: suggestions, base, dead: new Set(dead) });
+      }
+    };
+    const timer = setTimeout(run, 250);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [suggestions, activeSlot, draft.cells, slots, checkWords]);
+  const checked = deep?.for === suggestions ? deep : null;
+  const shown = useMemo(() => {
+    if (!suggestions) return null;
+    const list = suggestions.list.map((s) => ({
+      ...s,
+      blocked: s.blocked || (checked?.dead.has(s.word) ?? false),
+    }));
+    list.sort((a, b) => Number(a.blocked) - Number(b.blocked));
+    return list;
+  }, [suggestions, checked]);
 
   const unknown = useMemo(() => {
     if (!index) return [];
@@ -412,8 +509,14 @@ export default function FillPanel({
                   ? "Nothing in your list fits"
                   : `${suggestions.total.toLocaleString()} fit${suggestions.total === 1 ? "s" : ""}`}
               </h4>
+              {checked?.base === false && (
+                <p className="fill-note">
+                  The rest of the grid can't be filled as it is, whatever goes
+                  here. Change a crossing answer or add a block.
+                </p>
+              )}
               <ol className="fill-suggestions">
-                {suggestions.list.map(({ word, score, penalty, blocked }) => (
+                {shown?.map(({ word, score, penalty, blocked }) => (
                   <li key={word}>
                     <button
                       type="button"
@@ -422,8 +525,7 @@ export default function FillPanel({
                       })}
                       title={
                         [
-                          blocked &&
-                            "Leaves a crossing answer with nothing to fit",
+                          blocked && "Leaves no way to fill the grid",
                           penalty > 0 && `Used before: ranked ${penalty} lower`,
                         ]
                           .filter(Boolean)
@@ -442,6 +544,17 @@ export default function FillPanel({
                   </li>
                 ))}
               </ol>
+              {suggestions.available > suggestions.list.length && (
+                <button
+                  type="button"
+                  className="plain-button link-button fill-more"
+                  onClick={() =>
+                    setMore({ key: moreKey, count: shownCount + SHOWN })
+                  }
+                >
+                  Show more
+                </button>
+              )}
             </>
           )}
         </>
@@ -490,8 +603,8 @@ export default function FillPanel({
         >
           Word list
         </button>
-        : {words.count.toLocaleString()} words. Struck-out suggestions leave a
-        crossing answer with nothing to fit.
+        : {words.count.toLocaleString()} words. Struck-out suggestions leave no
+        way to fill the rest of the grid.
         {pastClues &&
           " Red numbers like −16 mark words used in past puzzles: suggestions, autofill and Browse rank them that much lower, more if used recently or often."}
       </p>

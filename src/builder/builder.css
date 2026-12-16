@@ -865,3 +865,12 @@
     letter-spacing: 0.06em;
   }
 }
+
+.fill-note {
+  margin: 0 0 8px;
+  color: var(--red-text);
+}
+
+.fill-more {
+  margin: 4px 0 8px;
+}

@@ -205,9 +205,9 @@ export type FillList =
   // Every possible fill, best first (by the average score of the answers
   // it completes).
   | { complete: true; fills: string[][][] }
-  // Too many to list (more than `limit`, or out of time): use autofill's
+  // Too many to list (more than `limit`), or out of time: use autofill's
   // sampling instead.
-  | { complete: false };
+  | { complete: false; timedOut: boolean };
 
 // Lists every fill of the empty squares, when there are few enough. Unlike
 // autofill there are no shortcuts: every candidate of every answer is
@@ -250,10 +250,14 @@ export function listFills(
   const found: { letters: string[][]; score: number }[] = [];
   const start = now();
   let steps = 0;
+  let timedOut = false;
 
   // false: stop (too many fills, or out of time).
   function search(): boolean {
-    if ((++steps & 255) === 0 && now() - start > timeLimitMs) return false;
+    if ((++steps & 255) === 0 && now() - start > timeLimitMs) {
+      timedOut = true;
+      return false;
+    }
     let best = -1;
     let bestCount = Infinity;
     for (const i of open) {
@@ -320,7 +324,23 @@ export function listFills(
     return true;
   }
 
-  if (!search()) return { complete: false };
+  if (!search()) return { complete: false, timedOut };
   found.sort((a, b) => b.score - a.score);
   return { complete: true, fills: found.map((f) => f.letters) };
+}
+
+// Can the grid's empty squares still all be filled? true or false when the
+// search settles it, null if it runs out of time. It stops at the first
+// fill, and proves "no" only by trying every candidate, as listFills does.
+export function canFill(
+  index: WordIndex,
+  grid: string[][],
+  slots: FillSlot[],
+  timeLimitMs: number,
+  now?: () => number,
+): boolean | null {
+  if (grid.every((row) => row.every((letter) => letter !== ""))) return true;
+  const result = listFills(index, grid, slots, { limit: 0, timeLimitMs, now });
+  if (result.complete) return false; // the search ended with no fill
+  return result.timedOut ? null : true;
 }

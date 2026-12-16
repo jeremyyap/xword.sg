@@ -14,7 +14,7 @@ import {
   readLocalList,
   writeLocalList,
 } from "./localList";
-import { serializeWordList, WordIndex } from "./words";
+import { MIN_SUGGEST_SCORE, serializeWordList, WordIndex } from "./words";
 
 export type WordListStatus = "loading" | "ready" | "missing" | "error";
 
@@ -279,6 +279,39 @@ export function useWordList(api: BuilderApi | null) {
     [],
   );
 
+  // For each word placed in `cells`: can the rest of the grid still be
+  // filled? (null: not settled in time.) With `base`, also asks the same of
+  // the grid as it is. The worker does one request at a time, so callers
+  // should send a few words at once.
+  const checkWords = useCallback(
+    (
+      grid: string[][],
+      slots: FillSlot[],
+      cells: [number, number][],
+      words: string[],
+      base: boolean,
+      timeLimitMs = 150,
+    ) =>
+      new Promise<{ base: boolean | null; results: (boolean | null)[] }>(
+        (resolve) => {
+          const id = nextFill.current++;
+          fills.current.set(id, resolve);
+          post({
+            type: "check",
+            id,
+            grid,
+            slots,
+            minScore: MIN_SUGGEST_SCORE,
+            cells,
+            words,
+            timeLimitMs,
+            base,
+          });
+        },
+      ),
+    [],
+  );
+
   // Every fill of the empty squares, if there are few enough to list.
   const listFills = useCallback(
     (grid: string[][], slots: FillSlot[], minScore: number) =>
@@ -317,6 +350,7 @@ export function useWordList(api: BuilderApi | null) {
     shared: api !== null,
     autofill,
     listFills,
+    checkWords,
     reload: () => {
       setStatus("loading");
       setError(null);
