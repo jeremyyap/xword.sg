@@ -48,6 +48,13 @@ resource "aws_iam_role_policy" "builder" {
         Resource = "${aws_s3_bucket.queue.arn}/crosswords/*"
       },
       {
+        # The private word list and its one backup; no deleting.
+        Sid      = "WordList"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "${aws_s3_bucket.queue.arn}/wordlist/*"
+      },
+      {
         # Published puzzles can be edited but not removed; the site's own
         # files are out of reach.
         Sid      = "PublishedPuzzles"
@@ -140,4 +147,17 @@ resource "aws_lambda_permission" "builder_cloudfront_invoke" {
   principal                = "cloudfront.amazonaws.com"
   source_arn               = aws_cloudfront_distribution.site.arn
   invoked_via_function_url = true
+}
+
+# The builder downloads the word list straight from the queue bucket, through
+# a signed link from the API, so the bucket must allow the site to read it.
+resource "aws_s3_bucket_cors_configuration" "queue" {
+  bucket = aws_s3_bucket.queue.id
+
+  cors_rule {
+    allowed_methods = ["GET"]
+    allowed_origins = [local.site_url, "http://localhost:5173"]
+    allowed_headers = ["*"]
+    max_age_seconds = 3600
+  }
 }

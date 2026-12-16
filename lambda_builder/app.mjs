@@ -6,6 +6,10 @@
 //   PUT    /api/builder/puzzles/DATE          <- puzzle (ipuz) -> { status }
 //   DELETE /api/builder/puzzles/DATE          (queued puzzles only)
 //   POST   /api/builder/puzzles/DATE/move     <- { to: DATE } (queued only)
+//   GET    /api/builder/clues                 -> { clues: { ANSWER: [{ date, clue }] } }
+//   GET    /api/builder/wordlist              -> { url, updatedAt, backupAt }
+//   POST   /api/builder/wordlist/changes      <- { changes: [...] } -> { updatedAt, count }
+//   POST   /api/builder/wordlist/restore      -> { updatedAt, count }
 //
 // "published" puzzles are live on the site; "queued" ones wait in the queue
 // bucket for the publish Lambda (10am Singapore time on their date). Saving
@@ -13,13 +17,25 @@
 // it's the newest, and clears them from CloudFront's cache. Saves overwrite:
 // there are no backups.
 //
+// The word list is private (in the queue bucket), so the builder downloads
+// it through a short-lived signed link. Changes come in batches and
+// overwrite it; the only safety net is one backup, refreshed before the
+// first change of each day (Singapore time), which can be restored.
+//
 // Only Auth0 accounts listed in ADMINS may use it, except /me, which tells
 // any logged-in account its ID (to add to ADMINS).
 //
 // This module has no AWS dependencies, so it can be tested with fakes; see
 // index.mjs for the real storage and cache clearing.
 
+import { cluesOf } from "./clues.mjs";
 import { validatePuzzle } from "./validate.mjs";
+import {
+  applyChanges,
+  checkChanges,
+  parseWordList,
+  serializeWordList,
+} from "./wordlist.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const DATE = String.raw`\d{4}-\d{2}-\d{2}`;
@@ -34,6 +50,10 @@ const json = (statusCode, body) => ({
   headers: { "content-type": "application/json", "cache-control": "no-store" },
   body: JSON.stringify(body),
 });
+
+// The day in Singapore (UTC+8), for the daily word list backup.
+const singaporeDay = (date) =>
+  new Date(date.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
 const isRealDate = (date) => {
   const d = new Date(`${date}T00:00:00Z`);
@@ -69,6 +89,14 @@ function readJson(event) {
  *           remove(bucket, key): Promise<void> }} deps.store
  * @param {(token: string) => Promise<string|null>} deps.verify  token -> sub
  * @param {(paths: string[]) => Promise<void>} deps.invalidate
+ * @param {{ read(): Promise<{ text: string, etag: string }|null>,
+ *           write(text: string, etag: string|null): Promise<void>,
+ *           info(): Promise<{ updatedAt: Date|null, backupAt: Date|null }>,
+ *           backup(): Promise<void>,
+ *           restore(): Promise<boolean>,
+ *           url(): Promise<string> }} deps.wordlist
+ *   write rejects with err.name "PreconditionFailed" if the list changed
+ *   since it was read (etag), so concurrent saves don't lose changes.
  * @param {string[]} deps.admins
  * @param {() => Date} [deps.now]
  */
@@ -76,6 +104,7 @@ export function createHandler({
   store,
   verify,
   invalidate,
+  wordlist,
   admins,
   now = () => new Date(),
 }) {
@@ -86,6 +115,47 @@ export function createHandler({
 
   const isPublished = async (date) =>
     (await store.get("site", key(date))) !== null;
+
+  // Gets many keys at once, a few at a time.
+  const getAll = async (bucket, keys) => {
+    const results = new Array(keys.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < keys.length) {
+        const i = next++;
+        results[i] = await store.get(bucket, keys[i]);
+      }
+    };
+    await Promise.all(Array.from({ length: 24 }, worker));
+    return results;
+  };
+
+  const wordlistState = async () => {
+    const { updatedAt, backupAt } = await wordlist.info();
+    return {
+      updatedAt: updatedAt?.toISOString() ?? null,
+      backupAt: backupAt?.toISOString() ?? null,
+    };
+  };
+
+  async function changeWordList(changes) {
+    const { backupAt } = await wordlist.info();
+    for (let attempt = 1; ; attempt++) {
+      const current = await wordlist.read();
+      if (!current) return json(404, { error: "There's no word list yet." });
+      // Keep the list as it was before today's first change.
+      if (!backupAt || singaporeDay(backupAt) < singaporeDay(now())) {
+        if (attempt === 1) await wordlist.backup();
+      }
+      const entries = applyChanges(parseWordList(current.text), changes);
+      try {
+        await wordlist.write(serializeWordList(entries), current.etag);
+        return json(200, { ...(await wordlistState()), count: entries.size });
+      } catch (err) {
+        if (err.name !== "PreconditionFailed" || attempt >= 3) throw err;
+      }
+    }
+  }
 
   return async function handler(event) {
     const method = event.requestContext?.http?.method;
@@ -114,6 +184,74 @@ export function createHandler({
           ...queued.map((date) => ({ date, status: "queued" })),
         ].sort((a, b) => a.date.localeCompare(b.date));
         return json(200, { puzzles, firstOpenDate: firstOpenDate(now()) });
+      }
+
+      if (path === "/api/builder/clues" && method === "GET") {
+        const published = new Set(await datesIn("site"));
+        const queued = (await datesIn("queue")).filter(
+          (d) => !published.has(d),
+        );
+        const sources = [
+          ...[...published].map((date) => ["site", date]),
+          ...queued.map((date) => ["queue", date]),
+        ];
+        const texts = [
+          ...(await getAll("site", [...published].map(key))),
+          ...(await getAll("queue", queued.map(key))),
+        ];
+        const clues = {};
+        texts.forEach((text, i) => {
+          if (text === null) return;
+          const date = sources[i][1];
+          let puzzle;
+          try {
+            puzzle = JSON.parse(text);
+          } catch {
+            return;
+          }
+          for (const { answer, clue } of cluesOf(puzzle)) {
+            (clues[answer] ??= []).push({ date, clue });
+          }
+        });
+        for (const list of Object.values(clues)) {
+          list.sort((a, b) => b.date.localeCompare(a.date));
+        }
+        return json(200, { clues });
+      }
+
+      if (path === "/api/builder/wordlist" && method === "GET") {
+        const state = await wordlistState();
+        if (!state.updatedAt) {
+          return json(404, { error: "There's no word list yet." });
+        }
+        return json(200, { url: await wordlist.url(), ...state });
+      }
+
+      if (path === "/api/builder/wordlist/changes" && method === "POST") {
+        const body = readJson(event);
+        if (body.tooLarge) {
+          return json(413, { error: "Too many changes at once." });
+        }
+        const changes = body.value?.changes;
+        const problems = checkChanges(changes);
+        if (body.invalid || problems.length > 0) {
+          return json(422, {
+            error: "Those changes can't be saved.",
+            errors: problems,
+          });
+        }
+        return await changeWordList(changes);
+      }
+
+      if (path === "/api/builder/wordlist/restore" && method === "POST") {
+        if (!(await wordlist.restore())) {
+          return json(404, { error: "There's no backup to restore." });
+        }
+        const current = await wordlist.read();
+        return json(200, {
+          ...(await wordlistState()),
+          count: parseWordList(current.text).size,
+        });
       }
 
       const match = new RegExp(`^/api/builder/puzzles/(${DATE})(/move)?$`).exec(
