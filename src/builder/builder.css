@@ -1,0 +1,372 @@
+/* The builder: the same framed composition as the player, with the grid
+   on the left and the clue editor on the right on wide screens. */
+
+.builder {
+  --cgrid: min(640px, 100vw - 16px);
+  /* Text in fields, which keep the page's text colour even inside the
+     highlighted (blue) clue. */
+  --text: var(--ink);
+
+  @media (prefers-color-scheme: dark) {
+    --text: #f1ede4;
+  }
+
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--line);
+  max-width: calc(var(--cgrid) + 2 * var(--line));
+  margin: 8px auto;
+  border: var(--line) solid var(--rule);
+  background: var(--rule);
+
+  @media (min-width: 1100px) {
+    --cgrid: min(640px, 100vh - 260px);
+
+    max-width: 1320px;
+  }
+
+  > * {
+    background: var(--paper);
+  }
+}
+
+.builder-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--line);
+  background: var(--rule) !important;
+
+  > * {
+    display: flex;
+    align-items: center;
+    min-height: 56px;
+    background: var(--paper);
+  }
+}
+
+.builder-title {
+  small {
+    margin-left: 10px;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 520px) {
+    font-size: 24px;
+  }
+
+  @media (max-width: 700px) {
+    flex-basis: 100%;
+  }
+}
+
+.builder-action {
+  gap: 8px;
+  padding: 0 18px;
+  font-size: 16px;
+  font-weight: 600;
+
+  /* Narrow screens: the title gets its own row, the actions share one. */
+  @media (max-width: 700px) {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  &:hover {
+    background: var(--canvas);
+  }
+}
+
+.builder-preview {
+  background: var(--yellow);
+  color: var(--on-yellow);
+
+  &:hover {
+    background: var(--yellow);
+    filter: brightness(1.05);
+  }
+}
+
+.builder-bar,
+.builder-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 10px 16px;
+}
+
+.builder-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+
+  input,
+  select {
+    padding: 6px 8px;
+    border: 2px solid var(--rule);
+    border-radius: 0;
+    background: var(--paper);
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+  }
+}
+
+.builder-author input {
+  width: 12em;
+}
+
+.builder-size {
+  font-weight: 700;
+}
+
+.builder-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.builder-tools {
+  gap: 8px;
+}
+
+.builder-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 2px solid var(--rule);
+  font-size: 14px;
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    background: var(--canvas);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--blue);
+    color: var(--on-blue);
+  }
+}
+
+/* Grid on the left, clue editor on the right; stacked when narrow. */
+.builder-main {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--line);
+  background: var(--rule) !important;
+
+  @media (min-width: 1100px) {
+    grid-template-columns: var(--cgrid) 1fr;
+  }
+}
+
+.editor-grid {
+  width: var(--cgrid);
+  height: auto;
+  margin: 0 auto;
+
+  &:focus {
+    outline: none;
+  }
+
+  /* A selected block stays black, with a yellow frame. */
+  .selected-block rect {
+    fill: var(--ink);
+    stroke: var(--yellow);
+    stroke-width: 6px;
+  }
+}
+
+.clue-panel {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--line);
+  min-width: 0;
+  background: var(--rule);
+
+  @media (min-width: 700px) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  @media (min-width: 1100px) {
+    max-height: var(--cgrid);
+  }
+
+  .clue-list ol {
+    max-height: 60vh;
+
+    @media (min-width: 1100px) {
+      max-height: none;
+    }
+  }
+}
+
+.clue-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 10px 8px;
+  border-bottom: 1px solid var(--canvas);
+
+  &.crossing {
+    box-shadow: inset 6px 0 0 var(--yellow);
+  }
+
+  &.active {
+    background: var(--blue);
+    color: var(--on-blue);
+  }
+
+  &.missing .clue-edit-text {
+    border-color: var(--red-text);
+  }
+}
+
+.clue-edit-answer {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.clue-edit-pattern {
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.clue-edit-text {
+  margin-left: calc(1.6em + 10px);
+  padding: 5px 8px;
+  border: 2px solid var(--rule);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.builder-issues {
+  padding: 12px 16px 16px;
+
+  h2 {
+    margin: 0 0 6px;
+    color: var(--red-text);
+    font-size: 17px;
+
+    &.ready {
+      color: inherit;
+
+      &::before {
+        content: "";
+        display: inline-block;
+        width: 0.8em;
+        height: 0.8em;
+        margin-right: 8px;
+        background: var(--yellow);
+        border: 2px solid var(--rule);
+      }
+    }
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 1.2em;
+    font-size: 14px;
+  }
+
+  .issue-warning {
+    color: var(--muted);
+  }
+}
+
+.builder-help {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+
+  kbd {
+    padding: 0 5px;
+    border: 1px solid var(--muted);
+    font: inherit;
+    font-weight: 700;
+  }
+}
+
+/* Dialogs */
+.builder-presets,
+.builder-dims,
+.builder-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0;
+
+  input[type="date"] {
+    padding: 6px 8px;
+    border: 2px solid var(--rule);
+    border-radius: 0;
+    background: var(--paper);
+    color: var(--text);
+    font: inherit;
+  }
+}
+
+.builder-subhead {
+  margin: 18px 0 4px;
+  font-size: 15px;
+}
+
+.builder-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.builder-error {
+  color: var(--red-text);
+  font-weight: 600;
+}
+
+.builder-drafts {
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  text-align: left;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--canvas);
+
+    .builder-note {
+      margin-left: auto;
+    }
+  }
+}
+
+.builder-delete {
+  display: inline-flex;
+  color: var(--muted);
+
+  &:hover {
+    color: var(--red-text);
+  }
+}

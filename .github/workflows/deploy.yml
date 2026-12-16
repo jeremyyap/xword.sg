@@ -105,6 +105,6 @@ jobs:
         working-directory: terraform
         run: |
           id=$(terraform output -raw distribution_id)
-          inv=$(aws cloudfront create-invalidation --distribution-id "$id" --paths / /index.html --query Invalidation.Id --output text)
+          inv=$(aws cloudfront create-invalidation --distribution-id "$id" --paths / /index.html /builder/index.html --query Invalidation.Id --output text)
           aws cloudfront wait invalidation-completed --distribution-id "$id" --id "$inv"
           echo "Live: $(curl -s https://xword.jeremyy.dev/ | grep -o 'assets/index-[^"]*\.js')" >> "$GITHUB_STEP_SUMMARY"

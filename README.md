@@ -74,6 +74,23 @@ this repo: `TF_VAR_TELEGRAM_BOT_TOKEN`, `TF_VAR_TELEGRAM_CHAT_ID` and
 reads `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_CLIENT_SECRET` from the
 environment.
 
+## Builder
+
+`/builder/` is a puzzle editor (`builder/index.html`, `src/builder/`),
+built as its own page, so none of its code loads for players. It builds grids
+up to 15x15:
+
+- **Editing:** black squares (mirrored through the centre by default),
+  letters, circled squares and clues, with undo.
+- **Opening:** published puzzles by date, or an ipuz file.
+- **Exporting:** the ipuz file the site publishes.
+- **Preview:** play the draft in the real player, without saving progress.
+- **Checks:** what's left before the puzzle can be published.
+
+Drafts are kept in the browser. A CloudFront function
+(`terraform/functions/pages.js`) serves `/builder/` from its
+`index.html`.
+
 ## Publishing puzzles
 
 Upload each puzzle, in [ipuz](https://www.ipuz.org) format, to the queue

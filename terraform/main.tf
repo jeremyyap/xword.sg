@@ -192,6 +192,15 @@ resource "aws_cloudfront_origin_access_control" "site" {
   signing_protocol                  = "sigv4"
 }
 
+# Serves /builder/ from builder/index.html (functions/pages.js).
+resource "aws_cloudfront_function" "pages" {
+  name    = "xword-pages"
+  runtime = "cloudfront-js-2.0"
+  comment = "Map /builder to its index.html"
+  publish = true
+  code    = file("${path.module}/functions/pages.js")
+}
+
 # One distribution for the site (it used to be two: www and apex).
 resource "aws_cloudfront_distribution" "site" {
   origin {
@@ -225,6 +234,11 @@ resource "aws_cloudfront_distribution" "site" {
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
     viewer_protocol_policy = "redirect-to-https"
     target_origin_id       = "site"
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.pages.arn
+    }
   }
 
   ordered_cache_behavior {
