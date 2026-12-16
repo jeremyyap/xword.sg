@@ -5,7 +5,7 @@
 //   node scripts/grid.ts count  <pattern> [--show N]
 //   node scripts/grid.ts list   <grid> [--show N]
 //   node scripts/grid.ts fill   <grid> [--tries N] [--avoid WORD,WORD]
-//   node scripts/grid.ts save   <grid> <file.json>
+//   node scripts/grid.ts save   <grid> <file.json> [--author NAME] [--title T]
 //
 // A grid is its rows separated by "/": letters, "." for an empty square and
 // "#" for a block, e.g. "#..../...../...../...../....#". A pattern is one
@@ -16,11 +16,17 @@
 //   --words FILE  the word list (default: $XWORDSG_WORDS, or
 //                 ~/wordlists/xwordsg.dict)
 //
-// The word list is read from your machine and never from this repository.
-// To get the current list from S3, or save changes to it, see
-// lambda_builder/cli.mjs.
+// A word list is one "WORD;score" per line, scores 0 to 100 (50 good, 40s
+// usable). Spread the Wordlist works as is:
+// https://www.spreadthewordlist.com (CC BY-NC-SA 4.0).
+//
+// save writes an ipuz file, which the builder (and most crossword apps)
+// can open. Its author is blank unless you give --author.
+//
+// The xwordsg list itself is private: see lambda_builder/cli.mjs to pull it
+// from S3 or push changes to it.
 
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { autofill, listFills, type FillSlot } from "../src/builder/autofill.ts";
@@ -43,6 +49,8 @@ const { values, positionals } = parseArgs({
     show: { type: "string", default: "20" },
     tries: { type: "string", default: "5" },
     avoid: { type: "string", default: "" },
+    author: { type: "string", default: "" },
+    title: { type: "string", default: "" },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -59,15 +67,21 @@ if (values.help || !command) usage();
 
 const minScore = values.clean ? 50 : 40;
 const show = Number(values.show);
-const wordsPath =
-  values.words ??
-  process.env.XWORDSG_WORDS ??
-  `${homedir()}/wordlists/xwordsg.dict`;
+const DEFAULT_WORDS = `${homedir()}/wordlists/xwordsg.dict`;
+const wordsPath = values.words ?? process.env.XWORDSG_WORDS ?? DEFAULT_WORDS;
+if (!existsSync(wordsPath)) {
+  console.error(
+    `No word list at ${wordsPath}. Pass one with --words FILE: one ` +
+      `"WORD;score" per line, such as Spread the Wordlist's ` +
+      `spreadthewordlist_caps.dict from https://www.spreadthewordlist.com.`,
+  );
+  process.exit(1);
+}
 const index = WordIndex.fromText(readFileSync(wordsPath, "utf8"), minScore);
 
-// Saves in the builder go to S3, not to this copy.
+// The xwordsg list is saved in the builder, to S3, not to this copy.
 const ageDays = (Date.now() - statSync(wordsPath).mtimeMs) / 86_400_000;
-if (ageDays > 1) {
+if (wordsPath === DEFAULT_WORDS && ageDays > 1) {
   console.error(
     `(The local word list is ${Math.floor(ageDays)} days old: ` +
       "node lambda_builder/cli.mjs pull gets the current one.)",
@@ -233,10 +247,15 @@ function fill(cells: Cell[][]) {
 
 function save(cells: Cell[][], file: string | undefined) {
   if (!file) usage();
-  const draft = { ...newDraft(cells[0].length, cells.length), cells };
-  draft.symmetric = isSymmetric(cells);
+  const draft = {
+    ...newDraft(cells[0].length, cells.length),
+    cells,
+    author: values.author,
+    title: values.title,
+    symmetric: isSymmetric(cells),
+  };
   writeFileSync(file, JSON.stringify(toIpuz(draft), null, 2) + "\n");
-  console.log(`Saved ${file}. Open it in the builder to clue and schedule.`);
+  console.log(`Saved ${file}. Open it in the builder to write the clues.`);
 }
 
 try {

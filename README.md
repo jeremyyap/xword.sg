@@ -6,6 +6,9 @@ A React app that shows one puzzle per day, published at 10am Singapore
 time. Progress is kept in the browser and, for logged-in players, synced
 to the server every 30 seconds so it follows them across devices.
 
+The code is MIT-licensed (see [LICENSE](LICENSE)). Puzzles and word lists
+aren't part of the repo and aren't covered by it.
+
 ## Development
 
 Needs Node 20.19+ (the saves Lambda runs on Node 26).
