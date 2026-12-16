@@ -61,6 +61,9 @@ export type BrowsedFill = {
 type Browse = {
   base: Draft;
   minScore: number;
+  // true: `fills` is every possible fill, best first. false: they're
+  // samples, found one at a time as you go.
+  complete: boolean;
   fills: BrowsedFill[];
   at: number;
   finding: boolean;
@@ -110,8 +113,8 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
   const [dialog, setDialog] = useState<
     "new" | "open" | "schedule" | "save" | "words" | null
   >(null);
-  // The right-hand side: clue editing, or fill help.
-  const [side, setSide] = useState<"clues" | "fill">("clues");
+  // The right-hand side: fill help (the first step), or clue editing.
+  const [side, setSide] = useState<"fill" | "clues">("fill");
   const words = useWordList(api);
   const pastClues = usePastClues(api);
   const [autofilling, setAutofilling] = useState(false);
@@ -236,17 +239,33 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
     );
   };
 
+  // The grid and answers of `base`, as the fill search takes them.
+  const fillInput = (base: Draft) => {
+    const { across, down } = numberGrid(base.cells);
+    const slots = [...across, ...down];
+    const grid = base.cells.map((row) =>
+      row.map((cell) => (cell.block ? "#" : cell.letter)),
+    );
+    // A fill's new answers: those with an empty square in `base`.
+    const toFill = (letters: string[][]): BrowsedFill => ({
+      letters,
+      answers: slots
+        .filter((slot) => slot.cells.some(([r, c]) => !base.cells[r][c].letter))
+        .map((slot) => {
+          const word = slot.cells.map(([r, c]) => letters[r][c]).join("");
+          return { word, score: words.index?.score(word) };
+        }),
+    });
+    return { slots, grid, toFill };
+  };
+
   // Finds a fill of `base` unlike the ones already shown.
   const findFill = async (
     base: Draft,
     minScore: number,
     previous: BrowsedFill[],
   ): Promise<BrowsedFill | string> => {
-    const { across, down } = numberGrid(base.cells);
-    const slots = [...across, ...down];
-    const grid = base.cells.map((row) =>
-      row.map((cell) => (cell.block ? "#" : cell.letter)),
-    );
+    const { slots, grid, toFill } = fillInput(base);
     const avoid = previous.flatMap((fill) => fill.answers.map((a) => a.word));
     const result = await words.autofill(
       grid,
@@ -263,13 +282,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
     if (previous.some((fill) => fill.letters.flat().join("") === key)) {
       return "No more different fills found.";
     }
-    const answers = slots
-      .filter((slot) => slot.cells.some(([r, c]) => !base.cells[r][c].letter))
-      .map((slot) => {
-        const word = slot.cells.map(([r, c]) => result.letters[r][c]).join("");
-        return { word, score: words.index?.score(word) };
-      });
-    return { letters: result.letters, answers };
+    return toFill(result.letters);
   };
 
   const browseTo = async (current: Browse, at: number) => {
@@ -277,6 +290,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
       setBrowse({ ...current, at, message: null });
       return;
     }
+    if (current.complete) return; // that was the last one
     setBrowse({ ...current, finding: true, message: null });
     const found = await findFill(current.base, current.minScore, current.fills);
     setBrowse((latest) => {
@@ -293,18 +307,46 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
     });
   };
 
-  const startBrowse = (cleanOnly: boolean) => {
+  // Lists every fill when there are few enough; otherwise samples them.
+  const startBrowse = async (cleanOnly: boolean) => {
     setAutofillMessage(null);
-    browseTo(
-      {
-        base: draft,
-        minScore: cleanOnly ? 50 : 40,
-        fills: [],
-        at: 0,
-        finding: false,
-        message: null,
-      },
-      0,
+    const base = draft;
+    const minScore = cleanOnly ? 50 : 40;
+    const start: Browse = {
+      base,
+      minScore,
+      complete: false,
+      fills: [],
+      at: 0,
+      finding: true,
+      message: null,
+    };
+    setBrowse(start);
+    const { slots, grid, toFill } = fillInput(base);
+    const list = await words.listFills(
+      grid,
+      slots.map((slot) => ({ cells: slot.cells })),
+      minScore,
+    );
+    if (!list.complete) {
+      browseTo(start, 0);
+      return;
+    }
+    setBrowse((latest) =>
+      !latest || latest.base !== base
+        ? latest
+        : {
+            ...latest,
+            complete: true,
+            fills: list.fills.map(toFill),
+            finding: false,
+            message:
+              list.fills.length > 0
+                ? null
+                : grid.flat().includes("")
+                  ? `No fill exists with these letters and blocks${cleanOnly ? " using clean words (50+)" : ""}.`
+                  : "There are no empty squares to fill.",
+          },
     );
   };
 
@@ -776,7 +818,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
         />
         <div className="builder-side">
           <div className="builder-tabs" role="tablist" aria-label="Side panel">
-            {(["clues", "fill"] as const).map((tab) => (
+            {(["fill", "clues"] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -819,6 +861,7 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
                   count: activeBrowse.fills.length,
                   at: activeBrowse.at,
                   finding: activeBrowse.finding,
+                  complete: activeBrowse.complete,
                   message: activeBrowse.message,
                   fill: activeBrowse.fills[activeBrowse.at] ?? null,
                 }

@@ -6,7 +6,7 @@ import {
   type WordChange,
   type WordListState,
 } from "./api";
-import type { FillResult, FillSlot } from "./autofill";
+import type { FillList, FillResult, FillSlot } from "./autofill";
 import type { WorkerRequest } from "./autofill.worker";
 import { serializeWordList, WordIndex } from "./words";
 
@@ -30,7 +30,8 @@ export function useWordList(api: BuilderApi) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const worker = useRef<Worker | null>(null);
-  const fills = useRef(new Map<number, (result: FillResult) => void>());
+  // Requests to the worker waiting for an answer, by id.
+  const fills = useRef(new Map<number, (result: never) => void>());
   const nextFill = useRef(1);
 
   const post = (message: WorkerRequest) => worker.current?.postMessage(message);
@@ -39,7 +40,7 @@ export function useWordList(api: BuilderApi) {
     const w = new Worker(new URL("./autofill.worker.ts", import.meta.url), {
       type: "module",
     });
-    w.onmessage = (event: MessageEvent<{ id: number; result: FillResult }>) => {
+    w.onmessage = (event: MessageEvent<{ id: number; result: never }>) => {
       fills.current.get(event.data.id)?.(event.data.result);
       fills.current.delete(event.data.id);
     };
@@ -170,6 +171,17 @@ export function useWordList(api: BuilderApi) {
     [],
   );
 
+  // Every fill of the empty squares, if there are few enough to list.
+  const listFills = useCallback(
+    (grid: string[][], slots: FillSlot[], minScore: number) =>
+      new Promise<FillList>((resolve) => {
+        const id = nextFill.current++;
+        fills.current.set(id, resolve);
+        post({ type: "list", id, grid, slots, minScore });
+      }),
+    [],
+  );
+
   // Unsaved word list edits would be lost on leaving.
   useEffect(() => {
     if (pending.size === 0) return;
@@ -192,6 +204,7 @@ export function useWordList(api: BuilderApi) {
     restore,
     download,
     autofill,
+    listFills,
     reload: () => {
       setStatus("loading");
       setError(null);

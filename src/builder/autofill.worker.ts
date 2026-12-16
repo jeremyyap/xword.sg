@@ -1,6 +1,6 @@
 // Runs autofill off the main thread, so the page stays responsive. Keeps its
 // own copy of the word list, kept in step with the builder's edits.
-import { autofill, type FillSlot } from "./autofill";
+import { autofill, type FillSlot, listFills } from "./autofill";
 import { parseWordList, WordIndex } from "./words";
 
 export type WorkerRequest =
@@ -13,6 +13,13 @@ export type WorkerRequest =
       slots: FillSlot[];
       minScore: number;
       avoid?: string[];
+    }
+  | {
+      type: "list";
+      id: number;
+      grid: string[][];
+      slots: FillSlot[];
+      minScore: number;
     };
 
 let scores = new Map<string, number>();
@@ -49,6 +56,13 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       message.grid,
       message.slots,
       { avoid: new Set(message.avoid ?? []) },
+    );
+    self.postMessage({ id: message.id, result });
+  } else if (message.type === "list") {
+    const result = listFills(
+      indexFor(message.minScore),
+      message.grid,
+      message.slots,
     );
     self.postMessage({ id: message.id, result });
   }

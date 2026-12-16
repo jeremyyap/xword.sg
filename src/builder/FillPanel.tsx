@@ -40,6 +40,8 @@ type Props = {
     count: number;
     at: number;
     finding: boolean;
+    // Every possible fill (true), or samples found one at a time (false).
+    complete: boolean;
     message: string | null;
     fill: BrowsedFill | null;
   } | null;
@@ -181,6 +183,11 @@ export default function FillPanel({
                 <strong>
                   Fill {browse.at + 1} of {browse.count}
                 </strong>
+                {browse.complete
+                  ? browse.count === 1
+                    ? " · the only possible fill"
+                    : " · all possible fills, best first"
+                  : " · samples: too many fills to list"}
                 {" · average score "}
                 {(
                   browse.fill.answers.reduce((t, a) => t + (a.score ?? 0), 0) /
@@ -189,7 +196,7 @@ export default function FillPanel({
               </>
             ) : browse.finding ? (
               "Finding a fill…"
-            ) : (
+            ) : browse.message ? null : (
               "No fill to show."
             )}
           </p>
@@ -205,7 +212,11 @@ export default function FillPanel({
             <button
               type="button"
               className="plain-button builder-tool"
-              disabled={browse.finding || (!browse.fill && browse.count > 0)}
+              disabled={
+                browse.finding ||
+                (!browse.fill && browse.count > 0) ||
+                (browse.complete && browse.at >= browse.count - 1)
+              }
               onClick={() => onBrowseMove(1)}
             >
               {browse.finding ? "Finding…" : "Next ›"}

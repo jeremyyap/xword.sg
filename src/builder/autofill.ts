@@ -203,3 +203,127 @@ export function autofill(
     }
   }
 }
+
+export type FillList =
+  // Every possible fill, best first (by the average score of the answers
+  // it completes).
+  | { complete: true; fills: string[][][] }
+  // Too many to list (more than `limit`, or out of time): use autofill's
+  // sampling instead.
+  | { complete: false };
+
+// Lists every fill of the empty squares, when there are few enough. Unlike
+// autofill there are no shortcuts: every candidate of every answer is
+// tried, so an empty list means no fill exists (from words at the index's
+// minimum score).
+export function listFills(
+  index: WordIndex,
+  grid: string[][],
+  slots: FillSlot[],
+  {
+    limit = 1000,
+    timeLimitMs = 1000,
+    now = () => performance.now(),
+  }: { limit?: number; timeLimitMs?: number; now?: () => number } = {},
+): FillList {
+  const letters = grid.map((row) => [...row]);
+  const pattern = (slot: FillSlot): Pattern =>
+    slot.cells.map(([r, c]) => letters[r][c]);
+  const isFull = (slot: FillSlot) =>
+    slot.cells.every(([r, c]) => letters[r][c]);
+  const word = (slot: FillSlot) =>
+    slot.cells.map(([r, c]) => letters[r][c]).join("");
+
+  const crossing = new Map<string, number[]>();
+  slots.forEach((slot, i) =>
+    slot.cells.forEach(([r, c]) => {
+      const key = `${r},${c}`;
+      crossing.set(key, [...(crossing.get(key) ?? []), i]);
+    }),
+  );
+  const used = new Set<string>();
+  for (const slot of slots) {
+    if (isFull(slot)) used.add(word(slot));
+  }
+  const open = slots
+    .map((slot, i) => (isFull(slot) ? -1 : i))
+    .filter((i) => i >= 0);
+  if (open.length === 0) return { complete: true, fills: [] };
+
+  const found: { letters: string[][]; score: number }[] = [];
+  const start = now();
+  let steps = 0;
+
+  // false: stop (too many fills, or out of time).
+  function search(): boolean {
+    if ((++steps & 255) === 0 && now() - start > timeLimitMs) return false;
+    let best = -1;
+    let bestCount = Infinity;
+    for (const i of open) {
+      if (isFull(slots[i])) continue;
+      const count = index.count(pattern(slots[i]));
+      if (count < bestCount) {
+        best = i;
+        bestCount = count;
+        if (count === 0) return true; // dead end; keep going elsewhere
+      }
+    }
+    if (best < 0) {
+      // Complete: score it by the answers it filled in.
+      const total = open.reduce(
+        (sum, i) => sum + (index.score(word(slots[i])) ?? 0),
+        0,
+      );
+      found.push({
+        letters: letters.map((row) => [...row]),
+        score: total / open.length,
+      });
+      return found.length <= limit;
+    }
+
+    const slot = slots[best];
+    for (const candidate of index.matches(pattern(slot))) {
+      if (used.has(candidate)) continue;
+      const placed: [number, number][] = [];
+      slot.cells.forEach(([r, c], k) => {
+        if (!letters[r][c]) {
+          letters[r][c] = candidate[k];
+          placed.push([r, c]);
+        }
+      });
+      const added = [candidate];
+      used.add(candidate);
+
+      let ok = true;
+      for (const [r, c] of placed) {
+        for (const other of crossing.get(`${r},${c}`) ?? []) {
+          if (other === best) continue;
+          const crossingSlot = slots[other];
+          if (isFull(crossingSlot)) {
+            const w = word(crossingSlot);
+            if (used.has(w) || !index.hasMatch(pattern(crossingSlot))) {
+              ok = false;
+            } else {
+              used.add(w);
+              added.push(w);
+            }
+          } else if (!index.hasMatch(pattern(crossingSlot))) {
+            ok = false;
+          }
+          if (!ok) break;
+        }
+        if (!ok) break;
+      }
+
+      const keepGoing = !ok || search();
+      for (const [r, c] of placed) letters[r][c] = "";
+      for (const w of added) used.delete(w);
+      if (!keepGoing) return false;
+    }
+    return true;
+  }
+
+  if (!search()) return { complete: false };
+  found.sort((a, b) => b.score - a.score);
+  return { complete: true, fills: found.map((f) => f.letters) };
+}
