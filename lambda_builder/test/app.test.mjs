@@ -1,0 +1,278 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createHandler, firstOpenDate } from "../app.mjs";
+import { validatePuzzle } from "../validate.mjs";
+
+// A 3x3 with no blocks: 1-3 across at rows 0-2 (1, 4, 5), down 1-3.
+const puzzle = (date, letters = "CATAREDYE") => ({
+  version: "http://ipuz.org/v2",
+  kind: ["http://ipuz.org/crossword#1"],
+  title: date,
+  author: "Test",
+  dimensions: { width: 3, height: 3 },
+  puzzle: [
+    [1, 2, 3],
+    [4, 0, 0],
+    [5, 0, 0],
+  ],
+  solution: [0, 1, 2].map((r) => [...letters.slice(r * 3, r * 3 + 3)]),
+  clues: {
+    Across: [
+      [1, "Pet"],
+      [4, "Region"],
+      [5, "Colour"],
+    ],
+    Down: [
+      [1, "Down one"],
+      [2, "Down two"],
+      [3, "Down three"],
+    ],
+  },
+});
+
+function setup({ site = {}, queue = {}, now = "2027-01-10T05:00:00Z" } = {}) {
+  const buckets = { site: { ...site }, queue: { ...queue } };
+  const invalidated = [];
+  const store = {
+    list: async (b) => Object.keys(buckets[b]),
+    get: async (b, k) => buckets[b][k] ?? null,
+    put: async (b, k, v) => {
+      buckets[b][k] = v;
+    },
+    remove: async (b, k) => {
+      delete buckets[b][k];
+    },
+  };
+  const handler = createHandler({
+    store,
+    verify: async (t) =>
+      ({ admin: "auth0|admin", other: "auth0|other" })[t] ?? null,
+    invalidate: async (paths) => invalidated.push(...paths),
+    admins: ["auth0|admin"],
+    now: () => new Date(now),
+  });
+  const call = async (method, path, body, token = "admin") => {
+    const res = await handler({
+      rawPath: path,
+      requestContext: { http: { method } },
+      headers: token ? { "x-auth-token": token } : {},
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.statusCode, body: JSON.parse(res.body) };
+  };
+  return { call, buckets, invalidated };
+}
+
+const k = (d) => `crosswords/${d}.json`;
+
+test("the publish cut-off is 10am Singapore time", () => {
+  assert.equal(firstOpenDate(new Date("2027-01-10T01:59:00Z")), "2027-01-10");
+  assert.equal(firstOpenDate(new Date("2027-01-10T02:00:00Z")), "2027-01-11");
+  assert.equal(firstOpenDate(new Date("2027-01-10T20:00:00Z")), "2027-01-11");
+});
+
+test("needs a valid token, and admin for everything but /me", async () => {
+  const { call } = setup();
+  assert.equal(
+    (await call("GET", "/api/builder/puzzles", undefined, null)).status,
+    401,
+  );
+  assert.equal(
+    (await call("GET", "/api/builder/puzzles", undefined, "bogus")).status,
+    401,
+  );
+  assert.equal(
+    (await call("GET", "/api/builder/puzzles", undefined, "other")).status,
+    403,
+  );
+  const me = await call("GET", "/api/builder/me", undefined, "other");
+  assert.deepEqual(me.body, { sub: "auth0|other", admin: false });
+  assert.equal((await call("GET", "/api/builder/me")).body.admin, true);
+});
+
+test("lists published and queued dates", async () => {
+  const { call } = setup({
+    site: {
+      [k("2027-01-09")]: "{}",
+      "crosswords/latest.json": "{}",
+      "assets/x.js": "",
+    },
+    queue: { [k("2027-01-09")]: "{}", [k("2027-01-12")]: "{}" },
+  });
+  const { body } = await call("GET", "/api/builder/puzzles");
+  assert.deepEqual(body.puzzles, [
+    { date: "2027-01-09", status: "published" },
+    { date: "2027-01-12", status: "queued" },
+  ]);
+  assert.equal(body.firstOpenDate, "2027-01-11");
+});
+
+test("opens a puzzle, preferring the live copy", async () => {
+  const live = puzzle("2027-01-09", "CATAREDYS");
+  const { call } = setup({
+    site: { [k("2027-01-09")]: JSON.stringify(live) },
+    queue: { [k("2027-01-09")]: JSON.stringify(puzzle("2027-01-09")) },
+  });
+  const res = await call("GET", "/api/builder/puzzles/2027-01-09");
+  assert.equal(res.body.status, "published");
+  assert.deepEqual(res.body.puzzle, live);
+  assert.equal(
+    (await call("GET", "/api/builder/puzzles/2027-01-20")).status,
+    404,
+  );
+  assert.equal(
+    (await call("GET", "/api/builder/puzzles/2027-02-30")).status,
+    404,
+  );
+});
+
+test("queues a valid puzzle for an open date", async () => {
+  const { call, buckets, invalidated } = setup();
+  const res = await call(
+    "PUT",
+    "/api/builder/puzzles/2027-01-11",
+    puzzle("2027-01-11"),
+  );
+  assert.deepEqual(res, { status: 200, body: { status: "queued" } });
+  assert.ok(buckets.queue[k("2027-01-11")]);
+  assert.deepEqual(buckets.site, {});
+  assert.deepEqual(invalidated, []);
+});
+
+test("rejects unfinished or mismatched puzzles", async () => {
+  const { call, buckets } = setup();
+  const blank = puzzle("2027-01-11", "CAT AREDYE");
+  let res = await call("PUT", "/api/builder/puzzles/2027-01-11", blank);
+  assert.equal(res.status, 422);
+  assert.match(res.body.errors.join(" "), /empty/);
+  const noClue = puzzle("2027-01-11");
+  noClue.clues.Down[1][1] = " ";
+  res = await call("PUT", "/api/builder/puzzles/2027-01-11", noClue);
+  assert.match(res.body.errors.join(" "), /2 Down needs a clue/);
+  res = await call(
+    "PUT",
+    "/api/builder/puzzles/2027-01-12",
+    puzzle("2027-01-11"),
+  );
+  assert.match(res.body.errors.join(" "), /title should be the date/);
+  assert.deepEqual(buckets.queue, {});
+});
+
+test("won't schedule a date that has passed", async () => {
+  const { call } = setup();
+  const res = await call(
+    "PUT",
+    "/api/builder/puzzles/2027-01-10",
+    puzzle("2027-01-10"),
+  );
+  assert.equal(res.status, 400);
+});
+
+test("saving a published puzzle updates it everywhere", async () => {
+  const old = JSON.stringify(puzzle("2027-01-09"));
+  const { call, buckets, invalidated } = setup({
+    site: {
+      [k("2027-01-08")]: "{}",
+      [k("2027-01-09")]: old,
+      "crosswords/latest.json": old,
+    },
+    queue: { [k("2027-01-09")]: old },
+  });
+  const edited = puzzle("2027-01-09");
+  edited.clues.Across[0][1] = "Feline";
+  const res = await call("PUT", "/api/builder/puzzles/2027-01-09", edited);
+  assert.deepEqual(res.body, { status: "published" });
+  for (const copy of [
+    buckets.site[k("2027-01-09")],
+    buckets.queue[k("2027-01-09")],
+    buckets.site["crosswords/latest.json"],
+  ]) {
+    assert.equal(JSON.parse(copy).clues.Across[0][1], "Feline");
+  }
+  assert.deepEqual(invalidated, [
+    "/crosswords/2027-01-09.json",
+    "/crosswords/latest.json",
+  ]);
+});
+
+test("an older published puzzle leaves latest.json alone", async () => {
+  const { call, buckets, invalidated } = setup({
+    site: {
+      [k("2027-01-08")]: "{}",
+      [k("2027-01-09")]: "{}",
+      "crosswords/latest.json": "latest",
+    },
+  });
+  await call("PUT", "/api/builder/puzzles/2027-01-08", puzzle("2027-01-08"));
+  assert.equal(buckets.site["crosswords/latest.json"], "latest");
+  assert.deepEqual(invalidated, ["/crosswords/2027-01-08.json"]);
+});
+
+test("removes and moves queued puzzles only", async () => {
+  const { call, buckets } = setup({
+    site: { [k("2027-01-09")]: "{}" },
+    queue: {
+      [k("2027-01-09")]: "{}",
+      [k("2027-01-12")]: JSON.stringify(puzzle("2027-01-12")),
+      [k("2027-01-13")]: "{}",
+    },
+  });
+  assert.equal(
+    (await call("DELETE", "/api/builder/puzzles/2027-01-09")).status,
+    409,
+  );
+  assert.equal(
+    (
+      await call("POST", "/api/builder/puzzles/2027-01-09/move", {
+        to: "2027-01-20",
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await call("POST", "/api/builder/puzzles/2027-01-12/move", {
+        to: "2027-01-13",
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await call("POST", "/api/builder/puzzles/2027-01-12/move", {
+        to: "2027-01-10",
+      })
+    ).status,
+    400,
+  );
+
+  const moved = await call("POST", "/api/builder/puzzles/2027-01-12/move", {
+    to: "2027-01-15",
+  });
+  assert.deepEqual(moved.body, { date: "2027-01-15", status: "queued" });
+  assert.equal(buckets.queue[k("2027-01-12")], undefined);
+  assert.equal(JSON.parse(buckets.queue[k("2027-01-15")]).title, "2027-01-15");
+
+  assert.equal(
+    (await call("DELETE", "/api/builder/puzzles/2027-01-13")).status,
+    200,
+  );
+  assert.equal(buckets.queue[k("2027-01-13")], undefined);
+  assert.equal(
+    (await call("DELETE", "/api/builder/puzzles/2027-01-13")).status,
+    404,
+  );
+});
+
+test("the validator accepts the shape the builder exports", () => {
+  assert.deepEqual(validatePuzzle(puzzle("2027-01-11"), "2027-01-11"), []);
+  const circled = puzzle("2027-01-11");
+  circled.puzzle[1][1] = { cell: 0, style: { shapebg: "circle" } };
+  assert.deepEqual(validatePuzzle(circled, "2027-01-11"), []);
+  const misnumbered = puzzle("2027-01-11");
+  misnumbered.puzzle[0][1] = 7;
+  assert.match(
+    validatePuzzle(misnumbered, "2027-01-11").join(" "),
+    /numbers are wrong/,
+  );
+});

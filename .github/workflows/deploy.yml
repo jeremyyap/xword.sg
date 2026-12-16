@@ -24,6 +24,8 @@ env:
   TF_VAR_TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
   TF_VAR_TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
   TF_VAR_ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+  # Optional: who may use the builder (terraform/builder.tf). Unset = nobody.
+  TF_VAR_BUILDER_ADMINS: ${{ secrets.BUILDER_ADMINS }}
   AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
   AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
   AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}

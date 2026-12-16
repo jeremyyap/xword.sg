@@ -7,9 +7,9 @@ resource "auth0_client" "xword_sg" {
   # Only needed for embedded login (a password form on our own page).
   # The app uses Universal Login via loginWithRedirect, so keep it off.
   cross_origin_auth   = false
-  callbacks           = ["http://localhost:5173", local.site_url]
+  callbacks           = ["http://localhost:5173", local.site_url, "http://localhost:5173/builder/", "${local.site_url}/builder/"]
   allowed_origins     = ["http://localhost:5173", local.site_url]
-  allowed_logout_urls = ["http://localhost:5173", local.site_url]
+  allowed_logout_urls = ["http://localhost:5173", local.site_url, "http://localhost:5173/builder/", "${local.site_url}/builder/"]
   web_origins         = ["http://localhost:5173", local.site_url]
 }
 
