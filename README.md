@@ -124,6 +124,19 @@ suggested, and 0 means never. Saving overwrites it, and there's no history:
 the API keeps one backup, `wordlist/backup.dict`, from before the first
 save each day (Singapore time).
 
+`scripts/grid.ts` runs the same fill solver in a terminal, against the local
+copy of the list (`~/wordlists/xwordsg.dict`, or `--words`): check a grid,
+count pattern matches, list or sample fills, and save a grid for the
+builder's Open. Grids are rows joined by `/`, with `.` for empty and `#` for
+blocks:
+
+```sh
+node scripts/grid.ts fill "#..../...../LAKSA/...../....#" --clean
+node scripts/grid.ts save "#COAT/ERASE/LAKSA/KNEEL/SENT#" laksa.json
+```
+
+`node scripts/grid.ts --help` lists the commands.
+
 `npm test --prefix lambda_builder` tests the API. In development,
 `localStorage["xwordsg:builder:dev-token"]` stands in for a login; production
 builds leave that out.
