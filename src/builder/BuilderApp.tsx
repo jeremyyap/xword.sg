@@ -26,6 +26,7 @@ import CluePanel from "./CluePanel";
 import { humanDate } from "./dates";
 import { loadCurrentDraft, loadDrafts, saveDraft } from "./drafts";
 import EditorGrid from "./EditorGrid";
+import FillPanel from "./FillPanel";
 import {
   checkDraft,
   type Direction,
@@ -45,6 +46,8 @@ import OpenDialog from "./OpenDialog";
 import SaveDialog from "./SaveDialog";
 import { planSave } from "./savePlan";
 import ScheduleDialog from "./ScheduleDialog";
+import { usePastClues, useWordList } from "./useWordList";
+import WordListDialog from "./WordListDialog";
 
 const HISTORY_LIMIT = 200;
 
@@ -89,8 +92,14 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
     horizontal: true,
   });
   const [dialog, setDialog] = useState<
-    "new" | "open" | "schedule" | "save" | null
+    "new" | "open" | "schedule" | "save" | "words" | null
   >(null);
+  // The right-hand side: clue editing, or fill help.
+  const [side, setSide] = useState<"clues" | "fill">("clues");
+  const words = useWordList(api);
+  const pastClues = usePastClues(api);
+  const [autofilling, setAutofilling] = useState(false);
+  const [autofillMessage, setAutofillMessage] = useState<string | null>(null);
   // The empty day a new puzzle is for, when started from the schedule.
   const [newFor, setNewFor] = useState<string>();
   const [isPreview, setIsPreview] = useState(false);
@@ -161,6 +170,52 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
       present: { ...change(history.present), updatedAt: Date.now() },
     }));
   }, []);
+
+  // Puts a word into an answer, as one undoable change.
+  const fillSlot = useCallback(
+    (slot: Slot, word: string) =>
+      edit((d) =>
+        slot.cells.reduce(
+          (next, [r, c], k) => updateCell(next, r, c, { letter: word[k] }),
+          d,
+        ),
+      ),
+    [edit],
+  );
+
+  const runAutofill = async (cleanOnly: boolean) => {
+    setAutofilling(true);
+    setAutofillMessage(null);
+    const start = draft;
+    const grid = start.cells.map((row) =>
+      row.map((cell) => (cell.block ? "#" : cell.letter)),
+    );
+    const slots = [...numbering.across, ...numbering.down].map((slot) => ({
+      cells: slot.cells,
+    }));
+    const result = await words.autofill(grid, slots, cleanOnly ? 50 : 40);
+    setAutofilling(false);
+    if (!result.ok) {
+      setAutofillMessage(result.reason);
+      return;
+    }
+    // Leave it alone if the grid changed while filling.
+    edit((d) =>
+      d !== start
+        ? d
+        : {
+            ...d,
+            cells: d.cells.map((row, r) =>
+              row.map((cell, c) =>
+                cell.block ? cell : { ...cell, letter: result.letters[r][c] },
+              ),
+            ),
+          },
+    );
+    setAutofillMessage(
+      `Filled ${result.words} answer${result.words === 1 ? "" : "s"}. Undo takes it back.`,
+    );
+  };
 
   const undo = useCallback(
     () =>
@@ -606,16 +661,58 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
           activeSlot={activeSlot}
           onCellClick={handleCellClick}
         />
-        <CluePanel
-          draft={draft}
-          numbering={numbering}
-          activeSlot={activeSlot}
-          crossingSlot={crossingSlot}
-          onSelectSlot={selectSlot}
-          onClueChange={(key, text) =>
-            editInPlace((d) => ({ ...d, clues: { ...d.clues, [key]: text } }))
-          }
-        />
+        <div className="builder-side">
+          <div className="builder-tabs" role="tablist" aria-label="Side panel">
+            {(["clues", "fill"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={side === tab}
+                className="plain-button builder-tab"
+                onClick={() => setSide(tab)}
+              >
+                {tab === "clues" ? "Clues" : "Fill"}
+                {tab === "fill" && words.pending.size > 0 && " •"}
+              </button>
+            ))}
+          </div>
+          {side === "clues" ? (
+            <CluePanel
+              draft={draft}
+              numbering={numbering}
+              activeSlot={activeSlot}
+              crossingSlot={crossingSlot}
+              onSelectSlot={selectSlot}
+              onClueChange={(key, text) =>
+                editInPlace((d) => ({
+                  ...d,
+                  clues: { ...d.clues, [key]: text },
+                }))
+              }
+            />
+          ) : (
+            <FillPanel
+              draft={draft}
+              numbering={numbering}
+              activeSlot={activeSlot}
+              words={words}
+              pastClues={pastClues.clues}
+              autofilling={autofilling}
+              autofillMessage={autofillMessage}
+              onAutofill={runAutofill}
+              onFillSlot={fillSlot}
+              onUseClue={(slot, clue) =>
+                editInPlace((d) => ({
+                  ...d,
+                  clues: { ...d.clues, [slot.key]: clue },
+                }))
+              }
+              onSelectSlot={selectSlot}
+              onOpenWordList={() => setDialog("words")}
+            />
+          )}
+        </div>
       </main>
 
       <section className="builder-issues" aria-label="Checks">
@@ -704,9 +801,13 @@ export default function BuilderApp({ api, account, onLogOut }: Props) {
                 : `Queued for ${humanDate(source.date)}.`,
             );
             loadSchedule();
+            pastClues.reload();
           }}
           onHide={() => setDialog(null)}
         />
+      )}
+      {dialog === "words" && (
+        <WordListDialog words={words} onHide={() => setDialog(null)} />
       )}
     </div>
   );

@@ -8,6 +8,13 @@ import type { IpuzData } from "../CrosswordData";
 export type PuzzleStatus = "published" | "queued";
 export type ScheduledPuzzle = { date: string; status: PuzzleStatus };
 export type Schedule = { puzzles: ScheduledPuzzle[]; firstOpenDate: string };
+export type PastClue = { date: string; clue: string };
+export type WordListState = {
+  updatedAt: string | null;
+  backupAt: string | null;
+};
+export type WordChange =
+  { word: string; score: number } | { word: string; remove: true };
 
 export class ApiError extends Error {
   status: number;
@@ -81,6 +88,22 @@ export function useBuilderApi() {
           "POST",
           `/puzzles/${date}/move`,
           { to },
+        ),
+      clues: () =>
+        request<{ clues: Record<string, PastClue[]> }>("GET", "/clues"),
+      wordList: () =>
+        request<WordListState & { url: string }>("GET", "/wordlist"),
+      changeWords: (changes: WordChange[]) =>
+        request<WordListState & { count: number }>(
+          "POST",
+          "/wordlist/changes",
+          { changes },
+        ),
+      restoreWords: () =>
+        request<WordListState & { count: number }>(
+          "POST",
+          "/wordlist/restore",
+          {},
         ),
     };
   }, [getAccessTokenSilently]);

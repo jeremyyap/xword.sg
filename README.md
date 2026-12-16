@@ -94,6 +94,15 @@ up to 15x15:
   the real player, without saving progress.
 - **Checks:** what's left before the puzzle can be published. The API
   checks again before saving.
+- **Fill** (the tab beside the clues):
+  - suggestions for the selected answer from your word list, best first,
+    with dead ends (words that leave a crossing answer nothing to fit)
+    struck out;
+  - autofill for the empty squares, keeping your letters;
+  - each answer's score, to change, and its past clues, to reuse;
+  - the grid's answers that aren't in the list.
+- **Word list:** search it (`K?A?U` for patterns), rescore, add and remove
+  words, then save. Also download it, or restore its backup.
 
 Drafts are kept in the browser until saved. A CloudFront function
 (`terraform/functions/pages.js`) serves `/builder/` from its
@@ -103,6 +112,14 @@ The builder needs a login, and its API (`lambda_builder/`, at
 `/api/builder/*`) only lets in the Auth0 accounts listed in
 `BUILDER_ADMINS`, comma-separated. To add one, log in to the builder: it
 shows the account's ID. Add it to the secret (and `.env`), then deploy.
+
+The word list is private. It lives in the queue bucket as
+`wordlist/current.dict` (gzipped, one `WORD;score` per line) and never in
+this repo; the builder downloads it through a short-lived signed link.
+Scores run 0 to 100: 50 and up are clean, 40s are fine, lower ones aren't
+suggested, and 0 means never. Saving overwrites it, and there's no history:
+the API keeps one backup, `wordlist/backup.dict`, from before the first
+save each day (Singapore time).
 
 `npm test --prefix lambda_builder` tests the API. In development,
 `localStorage["xwordsg:builder:dev-token"]` stands in for a login; production
