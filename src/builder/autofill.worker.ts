@@ -6,6 +6,7 @@ import { parseWordList, WordIndex } from "./words";
 export type WorkerRequest =
   | { type: "load"; text: string }
   | { type: "set"; word: string; score: number | null }
+  | { type: "penalties"; penalties: [string, number][] }
   | {
       type: "fill";
       id: number;
@@ -23,12 +24,14 @@ export type WorkerRequest =
     };
 
 let scores = new Map<string, number>();
+let penalties = new Map<string, number>();
 const indexes = new Map<number, WordIndex>();
 
 const indexFor = (minScore: number) => {
   let index = indexes.get(minScore);
   if (!index) {
     index = new WordIndex(scores, minScore);
+    index.setPenalties(penalties);
     indexes.set(minScore, index);
   }
   return index;
@@ -39,6 +42,9 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   if (message.type === "load") {
     scores = parseWordList(message.text);
     indexes.clear();
+  } else if (message.type === "penalties") {
+    penalties = new Map(message.penalties);
+    for (const index of indexes.values()) index.setPenalties(penalties);
   } else if (message.type === "set") {
     // Every index shares `scores`; set() also drops each one's stale part.
     const [first, ...rest] = [...indexes.values()];

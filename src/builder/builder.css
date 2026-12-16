@@ -699,6 +699,10 @@
   letter-spacing: 0;
 }
 
+.fill-repeat {
+  color: var(--red-text);
+}
+
 .fill-unknown {
   margin: 8px 0 12px;
   padding-top: 10px;

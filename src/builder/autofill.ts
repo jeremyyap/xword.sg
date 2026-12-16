@@ -110,10 +110,7 @@ export function autofill(
       .filter((w) => !used.has(w))
       .map((w) => ({
         w,
-        key:
-          (index.score(w) ?? 0) +
-          random() * 3 -
-          (avoid.has(w) ? AVOID_PENALTY : 0),
+        key: index.rank(w) + random() * 3 - (avoid.has(w) ? AVOID_PENALTY : 0),
       }))
       .sort((a, b) => b.key - a.key)
       .slice(0, breadth)
@@ -271,7 +268,7 @@ export function listFills(
     if (best < 0) {
       // Complete: score it by the answers it filled in.
       const total = open.reduce(
-        (sum, i) => sum + (index.score(word(slots[i])) ?? 0),
+        (sum, i) => sum + index.rank(word(slots[i])),
         0,
       );
       found.push({

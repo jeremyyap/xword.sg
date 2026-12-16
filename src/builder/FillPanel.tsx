@@ -144,7 +144,12 @@ export default function FillPanel({
         const blocked = crossings.some(
           (allowed, k) => allowed !== null && !allowed.has(word[k]),
         );
-        return { word, score: index.score(word) ?? 0, blocked };
+        return {
+          word,
+          score: index.score(word) ?? 0,
+          penalty: index.penalty(word),
+          blocked,
+        };
       });
     // Workable words first, each group still best first.
     list.sort((a, b) => Number(a.blocked) - Number(b.blocked));
@@ -193,6 +198,15 @@ export default function FillPanel({
                   browse.fill.answers.reduce((t, a) => t + (a.score ?? 0), 0) /
                   Math.max(1, browse.fill.answers.length)
                 ).toFixed(1)}
+                {pastClues &&
+                  (() => {
+                    const repeats = browse.fill.answers.filter(
+                      (a) => a.repeat,
+                    ).length;
+                    return repeats === 0
+                      ? " · no repeats"
+                      : ` · ${repeats} used before`;
+                  })()}
               </>
             ) : browse.finding ? (
               "Finding a fill…"
@@ -339,6 +353,15 @@ export default function FillPanel({
             <div className="fill-current">
               <p>
                 <strong>{current}</strong>: {scoreLabel(currentScore)}
+                {index && index.penalty(current) > 0 && (
+                  <>
+                    {" "}
+                    · used before, so fill ranks it {index.penalty(
+                      current,
+                    )}{" "}
+                    lower
+                  </>
+                )}
               </p>
               <div
                 className="fill-scores"
@@ -390,7 +413,7 @@ export default function FillPanel({
                   : `${suggestions.total.toLocaleString()} fit${suggestions.total === 1 ? "s" : ""}`}
               </h4>
               <ol className="fill-suggestions">
-                {suggestions.list.map(({ word, score, blocked }) => (
+                {suggestions.list.map(({ word, score, penalty, blocked }) => (
                   <li key={word}>
                     <button
                       type="button"
@@ -398,14 +421,23 @@ export default function FillPanel({
                         blocked,
                       })}
                       title={
-                        blocked
-                          ? "Leaves a crossing answer with nothing to fit"
-                          : undefined
+                        [
+                          blocked &&
+                            "Leaves a crossing answer with nothing to fit",
+                          penalty > 0 && `Used before: ranked ${penalty} lower`,
+                        ]
+                          .filter(Boolean)
+                          .join(". ") || undefined
                       }
                       onClick={() => onFillSlot(activeSlot, word)}
                     >
                       <span>{word}</span>
-                      <span className="fill-score">{score}</span>
+                      <span className="fill-score">
+                        {score}
+                        {penalty > 0 && (
+                          <span className="fill-repeat"> −{penalty}</span>
+                        )}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -460,6 +492,8 @@ export default function FillPanel({
         </button>
         : {words.count.toLocaleString()} words. Struck-out suggestions leave a
         crossing answer with nothing to fit.
+        {pastClues &&
+          " Red numbers like −16 mark words used in past puzzles: suggestions, autofill and Browse rank them that much lower, more if used recently or often."}
       </p>
     </section>
   );

@@ -12,6 +12,7 @@ import {
   IconSquareFilled,
 } from "@tabler/icons-react";
 import classNames from "classnames";
+import { format } from "date-fns";
 import {
   useCallback,
   useEffect,
@@ -47,6 +48,7 @@ import SaveDialog from "./SaveDialog";
 import { planSave } from "./savePlan";
 import ScheduleDialog from "./ScheduleDialog";
 import { usePastClues, useWordList } from "./useWordList";
+import { repeatPenalties } from "./words";
 import WordListDialog from "./WordListDialog";
 
 const HISTORY_LIMIT = 200;
@@ -54,7 +56,7 @@ const HISTORY_LIMIT = 200;
 // A complete fill being previewed, and the answers it adds.
 export type BrowsedFill = {
   letters: string[][];
-  answers: { word: string; score: number | undefined }[];
+  answers: { word: string; score: number | undefined; repeat: boolean }[];
 };
 
 // Browsing fills of `base`: shown one at a time without changing it.
@@ -133,6 +135,21 @@ export default function BuilderApp({
   const [side, setSide] = useState<"fill" | "clues">("fill");
   const words = useWordList(api);
   const pastClues = usePastClues(api);
+  // Rank answers from past puzzles lower when filling (editors only: the
+  // public has no past clues).
+  const { setPenalties } = words;
+  const savedDate = draft.source?.date ?? "";
+  useEffect(() => {
+    if (!pastClues.clues) return;
+    setPenalties(
+      repeatPenalties(
+        pastClues.clues,
+        format(new Date(), "yyyy-MM-dd"),
+        // A saved puzzle's own answers aren't repeats.
+        savedDate,
+      ),
+    );
+  }, [pastClues.clues, savedDate, setPenalties]);
   const [autofilling, setAutofilling] = useState(false);
   const [autofillMessage, setAutofillMessage] = useState<string | null>(null);
   const [browse, setBrowse] = useState<Browse | null>(null);
@@ -276,7 +293,11 @@ export default function BuilderApp({
         .filter((slot) => slot.cells.some(([r, c]) => !base.cells[r][c].letter))
         .map((slot) => {
           const word = slot.cells.map(([r, c]) => letters[r][c]).join("");
-          return { word, score: words.index?.score(word) };
+          return {
+            word,
+            score: words.index?.score(word),
+            repeat: (words.index?.penalty(word) ?? 0) > 0,
+          };
         }),
     });
     return { slots, grid, toFill };

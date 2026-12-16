@@ -50,6 +50,8 @@ export function useWordList(api: BuilderApi | null) {
   // Requests to the worker waiting for an answer, by id.
   const fills = useRef(new Map<number, (result: never) => void>());
   const nextFill = useRef(1);
+  // Repeat penalties from past puzzles (see words.ts), kept across reloads.
+  const penalties = useRef(new Map<string, number>());
 
   const post = (message: WorkerRequest) => worker.current?.postMessage(message);
 
@@ -103,13 +105,17 @@ export function useWordList(api: BuilderApi | null) {
       fetchList()
         .then(({ text, info }) => {
           const loaded = WordIndex.fromText(text);
+          loaded.setPenalties(penalties.current);
           setIndex(loaded);
           setCount(loaded.scores.size);
           setState(info);
           setPending(new Map());
           setStatus("ready");
           // After a double effect in development, the worker is a new one.
-          queueMicrotask(() => post({ type: "load", text }));
+          queueMicrotask(() => {
+            post({ type: "load", text });
+            post({ type: "penalties", penalties: [...penalties.current] });
+          });
         })
         .catch((e) => {
           if (e instanceof ApiError && e.status === 404) {
@@ -127,6 +133,17 @@ export function useWordList(api: BuilderApi | null) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Ranks past answers lower in fill; doesn't change their scores.
+  const setPenalties = useCallback(
+    (next: Map<string, number>) => {
+      penalties.current = next;
+      index?.setPenalties(next);
+      post({ type: "penalties", penalties: [...next] });
+      setVersion((v) => v + 1);
+    },
+    [index],
+  );
 
   // Sets a word's score (adding it if new); null removes it.
   const setScore = useCallback(
@@ -291,6 +308,7 @@ export function useWordList(api: BuilderApi | null) {
     saving,
     error,
     setScore,
+    setPenalties,
     save,
     restore,
     download,

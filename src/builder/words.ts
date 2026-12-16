@@ -21,6 +21,39 @@ export const scoreLabel = (score: number | undefined) =>
           ? `${score} · fine`
           : `${score} · not suggested`;
 
+// Fill ranks answers used in past puzzles lower, so grids favour fresh
+// words: more for recent use, a little more for each earlier use. Only the
+// ranking changes; the list's own scores stay as they are.
+const RECENT_DAYS = 90;
+const YEAR_DAYS = 365;
+const MAX_REPEAT_PENALTY = 20;
+
+export type PastUse = { date: string };
+
+export function repeatPenalty(uses: PastUse[], today: string): number {
+  if (uses.length === 0) return 0;
+  const latest = uses.reduce((a, b) => (a.date > b.date ? a : b)).date;
+  const days = (Date.parse(today) - Date.parse(latest)) / 86_400_000;
+  const recency = days <= RECENT_DAYS ? 15 : days <= YEAR_DAYS ? 10 : 5;
+  return Math.min(MAX_REPEAT_PENALTY, recency + 2 * (uses.length - 1));
+}
+
+// Penalties for every past answer, leaving out the puzzle being edited
+// (`date`), whose own answers aren't repeats.
+export function repeatPenalties(
+  past: Record<string, PastUse[]>,
+  today: string,
+  date = "",
+): Map<string, number> {
+  const penalties = new Map<string, number>();
+  for (const [answer, uses] of Object.entries(past)) {
+    const others = date ? uses.filter((u) => u.date !== date) : uses;
+    const penalty = repeatPenalty(others, today);
+    if (penalty > 0) penalties.set(answer, penalty);
+  }
+  return penalties;
+}
+
 const A = 65;
 
 // A pattern is one entry per square: a letter, or "" for an empty square.
@@ -65,6 +98,7 @@ export class WordIndex {
   readonly scores: Map<string, number>;
   readonly minScore: number;
   private byLength = new Map<number, LengthIndex>();
+  private penalties = new Map<string, number>();
 
   constructor(scores: Map<string, number>, minScore = MIN_SUGGEST_SCORE) {
     this.scores = scores;
@@ -77,6 +111,23 @@ export class WordIndex {
 
   score(word: string): number | undefined {
     return this.scores.get(word);
+  }
+
+  // How much a word is ranked down for appearing in past puzzles.
+  penalty(word: string): number {
+    return this.penalties.get(word) ?? 0;
+  }
+
+  // The score fill ranks a word by: its score less any repeat penalty, but
+  // never below 1, so a repeat is still usable.
+  rank(word: string): number {
+    const score = this.scores.get(word) ?? 0;
+    return score > 0 ? Math.max(1, score - this.penalty(word)) : 0;
+  }
+
+  setPenalties(penalties: Map<string, number>) {
+    this.penalties = penalties;
+    this.byLength.clear();
   }
 
   // Changes a word's score (adding it if new), or removes it with null.
@@ -97,7 +148,7 @@ export class WordIndex {
     const entries: [string, number][] = [];
     for (const [word, score] of this.scores) {
       if (word.length === length && score >= this.minScore) {
-        entries.push([word, score]);
+        entries.push([word, this.rank(word)]);
       }
     }
     // Best first, so matches come out in order.
