@@ -487,6 +487,14 @@ a:focus-visible {
   font-weight: 600;
 }
 
+/* An icon filled with the text colour through an SVG's shape (MaskIcon.tsx). */
+.mask-icon {
+  display: inline-block;
+  flex: none;
+  background-color: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
 /* The menu: a panel ruled into blocks. */
 .sidebar {
   position: fixed;

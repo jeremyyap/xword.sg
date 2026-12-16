@@ -1,13 +1,12 @@
-import {
-  IconX,
-  IconBrandGit,
-  IconDeviceGamepad2,
-  IconLogin,
-  IconLogout,
-  IconPencil,
-} from "@tabler/icons-react";
+import { IconX } from "@tabler/icons-react";
 import { useAuth0 } from "@auth0/auth0-react";
 import classnames from "classnames";
+import brandGit from "@tabler/icons/outline/brand-git.svg?url";
+import gamepad from "@tabler/icons/outline/device-gamepad-2.svg?url";
+import loginIcon from "@tabler/icons/outline/login.svg?url";
+import logoutIcon from "@tabler/icons/outline/logout.svg?url";
+import pencil from "@tabler/icons/outline/pencil.svg?url";
+import MaskIcon from "./MaskIcon";
 
 type Props = {
   isSidebarOpen: boolean;
@@ -48,7 +47,7 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
           className="plain-button sidebar-item"
           onClick={() => loginWithRedirect()}
         >
-          <IconLogin size={26} />
+          <MaskIcon src={loginIcon} size={26} />
           Login
         </button>
       )}
@@ -60,23 +59,23 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
             logout({ logoutParams: { returnTo: window.location.origin } })
           }
         >
-          <IconLogout size={26} />
+          <MaskIcon src={logoutIcon} size={26} />
           Logout
         </button>
       )}
       <a className="sidebar-item" href="/builder/">
-        <IconPencil size={26} />
+        <MaskIcon src={pencil} size={26} />
         Make a crossword
       </a>
       <a className="sidebar-item" href="https://jeremyy.dev">
-        <IconDeviceGamepad2 size={26} />
+        <MaskIcon src={gamepad} size={26} />
         More games
       </a>
       <a
         className="sidebar-item"
         href="https://www.github.com/jeremyyap/xword.sg"
       >
-        <IconBrandGit size={26} />
+        <MaskIcon src={brandGit} size={26} />
         Source code
       </a>
     </div>
