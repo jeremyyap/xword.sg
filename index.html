@@ -6,7 +6,24 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="description" content="Crosswords with a local twist" />
+    <meta name="description" content="Daily crosswords with a local twist" />
+    <!-- The preview that chat apps show for a shared link. No og:url: apps
+         could swap a link to one day's puzzle for it. Apps and CloudFront
+         cache the image, so rename the file when it changes. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Xword SG" />
+    <meta
+      property="og:description"
+      content="Daily crosswords with a local twist"
+    />
+    <meta
+      property="og:image"
+      content="https://xword.jeremyy.dev/link-preview.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Xword SG" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- Adding the site to a phone's home screen. The theme colours are
          --canvas in src/index.css. -->
     <link rel="manifest" href="/manifest.webmanifest" />
