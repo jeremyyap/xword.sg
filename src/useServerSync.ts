@@ -12,6 +12,8 @@ import {
   type Grid,
   isGrid,
   type Progress,
+  savedChecks,
+  savedHints,
   savedSeconds,
 } from "./localProgress";
 
@@ -27,10 +29,12 @@ type Options = {
   height: number;
   width: number;
   inputGrid: Grid;
+  checkedGrid: Grid;
+  usedHints: boolean;
   // The solve time so far. Must be stable between renders.
   getSeconds: () => number | null;
   replaceProgress: (progress: Progress) => void;
-  // The player has changed the grid in this session.
+  // The player has changed the grid or used a hint in this session.
   hasEdited: boolean;
   completed: boolean;
   // Off for the builder's preview, which has nothing to sync.
@@ -42,6 +46,8 @@ export default function useServerSync({
   height,
   width,
   inputGrid,
+  checkedGrid,
+  usedHints,
   getSeconds,
   replaceProgress,
   hasEdited,
@@ -52,7 +58,9 @@ export default function useServerSync({
   const [status, setStatus] = useState<SyncStatus>("idle");
 
   const latestGrid = useRef(inputGrid);
-  const prepared = useRef<{ grid: Grid; save: PreparedSave } | null>(null);
+  const latestHints = useRef({ checkedGrid, usedHints });
+  // Null until the latest progress is ready to send.
+  const prepared = useRef<PreparedSave | null>(null);
   const token = useRef<string | null>(null);
   // The server copy has been loaded and merged, so uploads can't overwrite
   // progress made on another device.
@@ -63,23 +71,30 @@ export default function useServerSync({
 
   useEffect(() => {
     latestGrid.current = inputGrid;
+    latestHints.current = { checkedGrid, usedHints };
     if (hasEdited) {
       unsynced.current = true;
     }
-  }, [inputGrid, hasEdited]);
+  }, [inputGrid, checkedGrid, usedHints, hasEdited]);
 
   // Keep a ready-to-send body for the current grid, with the time so far.
   useEffect(() => {
     let current = true;
-    prepareSave({ inputGrid, seconds: getSeconds() }).then((save) => {
+    prepared.current = null;
+    prepareSave({
+      inputGrid,
+      seconds: getSeconds(),
+      checkedGrid,
+      usedHints,
+    }).then((save) => {
       if (current) {
-        prepared.current = { grid: inputGrid, save };
+        prepared.current = save;
       }
     });
     return () => {
       current = false;
     };
-  }, [inputGrid, getSeconds]);
+  }, [inputGrid, checkedGrid, usedHints, getSeconds]);
 
   const getToken = useCallback(async () => {
     try {
@@ -113,14 +128,44 @@ export default function useServerSync({
           : null;
       const serverCount = serverGrid ? filledCount(serverGrid) : 0;
       const localCount = filledCount(latestGrid.current);
-      // Keep whichever copy has more cells filled in.
-      if (serverGrid && serverCount > localCount) {
+      // Keep whichever copy has more cells filled in, with the hints used on
+      // either device.
+      const local = latestHints.current;
+      const serverHints = serverGrid !== null && savedHints(server?.usedHints);
+      const isServerAhead = serverGrid !== null && serverCount > localCount;
+      const newGrid = isServerAhead ? serverGrid : latestGrid.current;
+      const hints = {
+        // Where the devices checked different letters, the one in the grid
+        // matters.
+        checkedGrid: savedChecks(server?.checkedGrid, height, width).map(
+          (cells, row) =>
+            cells.map((letter, col) => {
+              const localLetter = local.checkedGrid[row][col];
+              return localLetter === newGrid[row][col]
+                ? localLetter
+                : letter || localLetter;
+            }),
+        ),
+        usedHints: serverHints || local.usedHints,
+      };
+      if (isServerAhead) {
         replaceProgress({
-          inputGrid: serverGrid,
+          inputGrid: newGrid,
           seconds: savedSeconds(server?.seconds),
+          ...hints,
         });
-      } else if (localCount > serverCount) {
-        unsynced.current = true;
+      } else {
+        if (serverHints) {
+          replaceProgress({
+            inputGrid: newGrid,
+            seconds: getSeconds(),
+            ...hints,
+          });
+          unsynced.current = true;
+        }
+        if (localCount > serverCount) {
+          unsynced.current = true;
+        }
       }
       loaded.current = true;
     } catch {
@@ -131,7 +176,7 @@ export default function useServerSync({
         setStatus("idle");
       }
     }
-  }, [date, height, width, getToken, replaceProgress]);
+  }, [date, height, width, getSeconds, getToken, replaceProgress]);
 
   const upload = useCallback(async () => {
     if (
@@ -147,11 +192,13 @@ export default function useServerSync({
     try {
       const accessToken = await getToken();
       setStatus("syncing");
-      const grid = latestGrid.current;
       const save =
-        prepared.current?.grid === grid
-          ? prepared.current.save
-          : await prepareSave({ inputGrid: grid, seconds: getSeconds() });
+        prepared.current ??
+        (await prepareSave({
+          inputGrid: latestGrid.current,
+          seconds: getSeconds(),
+          ...latestHints.current,
+        }));
       await sendSave(accessToken, date, save);
     } catch {
       unsynced.current = true;
@@ -198,12 +245,12 @@ export default function useServerSync({
         !unsynced.current ||
         loginRequired.current ||
         !token.current ||
-        ready?.grid !== latestGrid.current
+        !ready
       ) {
         return;
       }
       unsynced.current = false;
-      sendSave(token.current, date, ready.save, true).catch(() => {
+      sendSave(token.current, date, ready, true).catch(() => {
         unsynced.current = true;
       });
     };

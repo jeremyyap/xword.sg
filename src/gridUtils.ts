@@ -105,8 +105,15 @@ export function getClueStart(
   return { row: -1, col: -1, horizontal };
 }
 
-// The cells that a check covers: the selected letter, the selected clue's
-// answer or the whole puzzle.
+// Whether a check or reveal has shown the letter in a cell to be right.
+export const isConfirmed = (
+  input: string,
+  checked: string,
+  solution: string,
+): boolean => input !== "" && input === checked && input === solution;
+
+// The cells that a check or reveal covers: the selected letter, the selected
+// clue's answer or the whole puzzle.
 export function getScopeCells(
   { puzzle, mappedAcrossClues, mappedDownClues }: CrosswordData,
   { row, col, horizontal }: CellSelection,

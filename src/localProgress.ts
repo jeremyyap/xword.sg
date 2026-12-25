@@ -1,8 +1,15 @@
 // Progress kept in the browser for every player, keyed by puzzle date.
 
 export type Grid = string[][];
-// seconds is null in saves from before solves were timed.
-export type Progress = { inputGrid: Grid; seconds: number | null };
+export type Progress = {
+  inputGrid: Grid;
+  // Null in saves from before solves were timed.
+  seconds: number | null;
+  // The letters covered by a check or reveal, and "" elsewhere.
+  checkedGrid: Grid;
+  // The player has used check, auto-check or reveal.
+  usedHints: boolean;
+};
 
 const storageKey = (date: string) => `xword:progress:${date}`;
 
@@ -29,6 +36,21 @@ export const savedSeconds = (seconds: unknown): number | null =>
     ? seconds
     : null;
 
+export const emptyGrid = (height: number, width: number): Grid =>
+  Array.from({ length: height }, () => new Array(width).fill(""));
+
+// The checked letters of a save, from the browser or the server. Saves from
+// before they were kept have none.
+export const savedChecks = (
+  checkedGrid: unknown,
+  height: number,
+  width: number,
+): Grid =>
+  isGrid(checkedGrid, height, width) ? checkedGrid : emptyGrid(height, width);
+
+// Saves from before this was tracked count as hinted: there's no telling.
+export const savedHints = (usedHints: unknown): boolean => usedHints !== false;
+
 export function loadLocal(
   date: string,
   height: number,
@@ -40,6 +62,8 @@ export function loadLocal(
       ? {
           inputGrid: saved.inputGrid,
           seconds: savedSeconds(saved.seconds),
+          checkedGrid: savedChecks(saved.checkedGrid, height, width),
+          usedHints: savedHints(saved.usedHints),
         }
       : null;
   } catch {
@@ -47,14 +71,11 @@ export function loadLocal(
   }
 }
 
-export function saveLocal(
-  date: string,
-  { inputGrid, seconds }: Progress,
-): void {
+export function saveLocal(date: string, progress: Progress): void {
   try {
     localStorage.setItem(
       storageKey(date),
-      JSON.stringify({ inputGrid, seconds, updatedAt: Date.now() }),
+      JSON.stringify({ ...progress, updatedAt: Date.now() }),
     );
   } catch {
     // Storage full or disabled: the server copy still works when logged in.

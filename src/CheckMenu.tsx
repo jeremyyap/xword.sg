@@ -7,19 +7,23 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 export type CheckScope = "letter" | "word" | "puzzle";
+export type RevealScope = "letter" | "word";
 
 type Props = {
   isAutoCheckEnabled: boolean;
   toggleAutoCheck: () => void;
   onCheck: (scope: CheckScope) => void;
+  onReveal: (scope: RevealScope) => void;
 };
 
 const SCOPES: CheckScope[] = ["letter", "word", "puzzle"];
+const REVEAL_SCOPES: RevealScope[] = ["letter", "word"];
 
 export default function CheckMenu({
   isAutoCheckEnabled,
   toggleAutoCheck,
   onCheck,
+  onReveal,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -87,7 +91,7 @@ export default function CheckMenu({
         <div
           ref={menu}
           role="menu"
-          aria-label="Check"
+          aria-label="Check and reveal"
           className="check-menu"
           onKeyDown={handleKeyDown}
         >
@@ -120,6 +124,22 @@ export default function CheckMenu({
             Auto-check
             <AutoCheckIcon size={22} />
           </button>
+          <div role="separator" />
+          {REVEAL_SCOPES.map((scope) => (
+            <button
+              key={scope}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className="plain-button"
+              onClick={() => {
+                onReveal(scope);
+                close();
+              }}
+            >
+              Reveal {scope}
+            </button>
+          ))}
         </div>
       )}
     </div>

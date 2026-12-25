@@ -2,7 +2,13 @@ import { API_URL } from "./config";
 
 // seconds: the solve time so far. Missing in saves from before solves were
 // timed, and null for puzzles finished back then.
-export type SavedState = { inputGrid: string[][]; seconds?: number | null };
+// checkedGrid, usedHints: missing in saves from before they were tracked.
+export type SavedState = {
+  inputGrid: string[][];
+  seconds?: number | null;
+  checkedGrid?: string[][];
+  usedHints?: boolean;
+};
 
 // The SHA-256 of a POST body, which CloudFront requires to sign requests to
 // the Lambda function URL (Origin Access Control). Computed ahead of time so

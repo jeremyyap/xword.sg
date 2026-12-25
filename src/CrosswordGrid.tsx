@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import CrosswordCell from "./CrosswordCell";
 import type { CellSelection, CrosswordData } from "./CrosswordData";
 import type { ClueReferences } from "./clueReferences";
-import { getClueStart } from "./gridUtils";
+import { getClueStart, isConfirmed } from "./gridUtils";
 
 type Props = {
   data: CrosswordData;
@@ -10,8 +10,7 @@ type Props = {
   selection: CellSelection;
   setSelection: (selection: CellSelection) => void;
   references: ClueReferences;
-  isAutoCheckEnabled: boolean;
-  // The letters covered by past checks. Wrong ones are marked until changed.
+  // The letters covered by past checks and reveals.
   checkedGrid: Array<Array<string>>;
 };
 
@@ -21,7 +20,6 @@ export default function CrosswordGrid({
   selection,
   setSelection,
   references,
-  isAutoCheckEnabled,
   checkedGrid,
 }: Props) {
   const {
@@ -100,6 +98,8 @@ export default function CrosswordGrid({
         {Array.from({ length: height }, (_, i) => i).flatMap((row) =>
           Array.from({ length: width }, (_, i) => i).map((col) => {
             const input = inputGrid[row][col];
+            const checked = checkedGrid[row][col];
+            const solution = solutionGrid[row][col];
             return (
               <CrosswordCell
                 key={`${row} ${col}`}
@@ -118,10 +118,9 @@ export default function CrosswordGrid({
                   references.down.has(mappedDownClues[row][col]!)
                 }
                 isWrong={
-                  input !== "" &&
-                  input !== solutionGrid[row][col] &&
-                  (isAutoCheckEnabled || input === checkedGrid[row][col])
+                  input !== "" && input === checked && input !== solution
                 }
+                isConfirmed={isConfirmed(input, checked, solution)}
                 onClick={handleClick}
               />
             );
