@@ -1,4 +1,5 @@
-import type { CellData, CellSelection } from "./CrosswordData";
+import type { CheckScope } from "./CheckMenu";
+import type { CellData, CellSelection, CrosswordData } from "./CrosswordData";
 
 export function checkGrid(
   inputGrid: Array<Array<CellData>>,
@@ -102,6 +103,27 @@ export function getClueStart(
     }
   }
   return { row: -1, col: -1, horizontal };
+}
+
+// The cells that a check covers: the selected letter, the selected clue's
+// answer or the whole puzzle.
+export function getScopeCells(
+  { puzzle, mappedAcrossClues, mappedDownClues }: CrosswordData,
+  { row, col, horizontal }: CellSelection,
+  scope: CheckScope,
+): Array<{ row: number; col: number }> {
+  const mappedClues = horizontal ? mappedAcrossClues : mappedDownClues;
+  const activeClue = mappedClues[row][col];
+  if (scope === "letter" || (scope === "word" && activeClue === null)) {
+    return [{ row, col }];
+  }
+  return puzzle
+    .flatMap((cells, row) => cells.map((cell, col) => ({ cell, row, col })))
+    .filter(
+      ({ cell, row, col }) =>
+        cell !== "#" &&
+        (scope === "puzzle" || mappedClues[row][col] === activeClue),
+    );
 }
 
 // The clue number printed in a cell, if any.

@@ -12,6 +12,7 @@ import {
 import type { CellSelection, IpuzData } from "./CrosswordData";
 import {
   getInitialActiveState,
+  getScopeCells,
   checkGrid,
   getNextCell,
   getPreviousCell,
@@ -23,6 +24,7 @@ import "react-simple-keyboard/build/css/index.css";
 import useMediaQuery from "./useMediaQuery";
 import Modal from "./Modal";
 import Header from "./Header";
+import type { CheckScope } from "./CheckMenu";
 import DatePicker from "react-datepicker";
 
 import "react-datepicker/dist/react-datepicker.css";
@@ -92,6 +94,9 @@ export default function App({
   const [isCompleteModalDismissed, setIsCompleteModalDismissed] =
     useState(false);
   const [isAutoCheckEnabled, setIsAutoCheckEnabled] = useState(false);
+  const [checkedGrid, setCheckedGrid] = useState(() =>
+    getInitialState(height, width),
+  );
   const [isDatepickerOpen, setIsDatepickerOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -220,6 +225,14 @@ export default function App({
     [],
   );
 
+  const handleCheck = (scope: CheckScope) => {
+    const newCheckedGrid = checkedGrid.map((row) => [...row]);
+    for (const { row, col } of getScopeCells(crosswordData, selection, scope)) {
+      newCheckedGrid[row][col] = inputGrid[row][col];
+    }
+    setCheckedGrid(newCheckedGrid);
+  };
+
   const onShare = useCallback(async () => {
     const url = `${SITE_URL}/?t=${ipuzData.title}`;
     const seconds = stopwatch.getSeconds();
@@ -251,6 +264,7 @@ export default function App({
           onExitPreview={preview?.onExit}
           openInfo={() => setIsInfoOpen(true)}
           toggleAutoCheck={toggleAutoCheck}
+          onCheck={handleCheck}
         />
         <CrosswordGrid
           data={crosswordData}
@@ -259,6 +273,7 @@ export default function App({
           setSelection={setSelection}
           references={references}
           isAutoCheckEnabled={isAutoCheckEnabled}
+          checkedGrid={checkedGrid}
         />
         <ClueLists
           data={crosswordData}

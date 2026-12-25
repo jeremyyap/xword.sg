@@ -3,10 +3,9 @@ import {
   IconInfoSquare,
   IconMenu2,
   IconPencil,
-  IconSquare,
-  IconSquareCheckFilled,
 } from "@tabler/icons-react";
 import { useState } from "react";
+import CheckMenu, { type CheckScope } from "./CheckMenu";
 import Sidebar from "./Sidebar";
 import SolveTimer from "./SolveTimer";
 import type { Stopwatch } from "./stopwatch";
@@ -17,6 +16,7 @@ type Props = {
   openDatepicker: () => void;
   openInfo: () => void;
   toggleAutoCheck: () => void;
+  onCheck: (scope: CheckScope) => void;
   // Set in the builder's preview, in place of the archives.
   onExitPreview?: () => void;
 };
@@ -27,12 +27,12 @@ export default function Header({
   openDatepicker,
   openInfo,
   toggleAutoCheck,
+  onCheck,
   onExitPreview,
 }: Props) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const toggleIsSidebarOpen = () =>
     setIsSidebarOpen((isSidebarOpen) => !isSidebarOpen);
-  const CheckIcon = isAutoCheckEnabled ? IconSquareCheckFilled : IconSquare;
 
   return (
     <>
@@ -56,15 +56,11 @@ export default function Header({
             <SolveTimer stopwatch={stopwatch} />
           </div>
         </div>
-        <button
-          type="button"
-          className="plain-button header-autocheck"
-          aria-pressed={isAutoCheckEnabled}
-          onClick={toggleAutoCheck}
-        >
-          <CheckIcon size={24} />
-          <span>Auto-check</span>
-        </button>
+        <CheckMenu
+          isAutoCheckEnabled={isAutoCheckEnabled}
+          toggleAutoCheck={toggleAutoCheck}
+          onCheck={onCheck}
+        />
         {onExitPreview ? (
           <button
             type="button"
