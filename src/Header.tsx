@@ -8,8 +8,11 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 import Sidebar from "./Sidebar";
+import SolveTimer from "./SolveTimer";
+import type { Stopwatch } from "./stopwatch";
 
 type Props = {
+  stopwatch: Stopwatch;
   isAutoCheckEnabled: boolean;
   openDatepicker: () => void;
   openInfo: () => void;
@@ -19,6 +22,7 @@ type Props = {
 };
 
 export default function Header({
+  stopwatch,
   isAutoCheckEnabled,
   openDatepicker,
   openInfo,
@@ -44,8 +48,13 @@ export default function Header({
           <IconMenu2 size={30} />
         </button>
         <div className="header-title">
-          Xword{"\u00a0"}
-          <span>SG</span>
+          <div className="wordmark">
+            Xword{"\u00a0"}
+            <span>SG</span>
+          </div>
+          <div className="solve-timer" role="timer" aria-label="Solve time">
+            <SolveTimer stopwatch={stopwatch} />
+          </div>
         </div>
         <button
           type="button"

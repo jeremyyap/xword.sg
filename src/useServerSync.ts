@@ -7,7 +7,13 @@ import {
 } from "react";
 import { useAuth0 } from "@auth0/auth0-react";
 import { fetchSave, prepareSave, type PreparedSave, sendSave } from "./api";
-import { filledCount, type Grid, isGrid } from "./localProgress";
+import {
+  filledCount,
+  type Grid,
+  isGrid,
+  type Progress,
+  savedSeconds,
+} from "./localProgress";
 
 // How often unsaved changes go to the server. Progress is also kept in the
 // browser on every change, so this only limits how stale the other devices'
@@ -21,7 +27,9 @@ type Options = {
   height: number;
   width: number;
   inputGrid: Grid;
-  setInputGrid: (grid: Grid) => void;
+  // The solve time so far. Must be stable between renders.
+  getSeconds: () => number | null;
+  replaceProgress: (progress: Progress) => void;
   // The player has changed the grid in this session.
   hasEdited: boolean;
   completed: boolean;
@@ -34,7 +42,8 @@ export default function useServerSync({
   height,
   width,
   inputGrid,
-  setInputGrid,
+  getSeconds,
+  replaceProgress,
   hasEdited,
   completed,
   enabled = true,
@@ -59,10 +68,10 @@ export default function useServerSync({
     }
   }, [inputGrid, hasEdited]);
 
-  // Keep a ready-to-send body for the current grid.
+  // Keep a ready-to-send body for the current grid, with the time so far.
   useEffect(() => {
     let current = true;
-    prepareSave({ inputGrid }).then((save) => {
+    prepareSave({ inputGrid, seconds: getSeconds() }).then((save) => {
       if (current) {
         prepared.current = { grid: inputGrid, save };
       }
@@ -70,7 +79,7 @@ export default function useServerSync({
     return () => {
       current = false;
     };
-  }, [inputGrid]);
+  }, [inputGrid, getSeconds]);
 
   const getToken = useCallback(async () => {
     try {
@@ -106,7 +115,10 @@ export default function useServerSync({
       const localCount = filledCount(latestGrid.current);
       // Keep whichever copy has more cells filled in.
       if (serverGrid && serverCount > localCount) {
-        setInputGrid(serverGrid);
+        replaceProgress({
+          inputGrid: serverGrid,
+          seconds: savedSeconds(serverGrid, server?.seconds),
+        });
       } else if (localCount > serverCount) {
         unsynced.current = true;
       }
@@ -119,7 +131,7 @@ export default function useServerSync({
         setStatus("idle");
       }
     }
-  }, [date, height, width, getToken, setInputGrid]);
+  }, [date, height, width, getToken, replaceProgress]);
 
   const upload = useCallback(async () => {
     if (
@@ -139,7 +151,7 @@ export default function useServerSync({
       const save =
         prepared.current?.grid === grid
           ? prepared.current.save
-          : await prepareSave({ inputGrid: grid });
+          : await prepareSave({ inputGrid: grid, seconds: getSeconds() });
       await sendSave(accessToken, date, save);
     } catch {
       unsynced.current = true;
@@ -149,7 +161,7 @@ export default function useServerSync({
         setStatus("idle");
       }
     }
-  }, [date, getToken]);
+  }, [date, getSeconds, getToken]);
 
   // An effect event: the effects below call the latest load and upload
   // without restarting the timer when they change.
