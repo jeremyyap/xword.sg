@@ -1,5 +1,6 @@
 import ClueLists from "./ClueLists";
 import CrosswordGrid from "./CrosswordGrid";
+import { getReferencedClues } from "./clueReferences";
 import { SITE_URL } from "./config";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import type { CellSelection, IpuzData } from "./CrosswordData";
@@ -62,6 +63,10 @@ export default function App({
       getInitialState(height, width),
   );
   const [selection, setSelection] = useState(getInitialActiveState(puzzleGrid));
+  const references = useMemo(
+    () => getReferencedClues(crosswordData, selection),
+    [crosswordData, selection],
+  );
   const [isCompleteModalDismissed, setIsCompleteModalDismissed] =
     useState(false);
   const [isAutoCheckEnabled, setIsAutoCheckEnabled] = useState(false);
@@ -187,6 +192,7 @@ export default function App({
           inputGrid={inputGrid}
           selection={selection}
           setSelection={setSelection}
+          references={references}
           isAutoCheckEnabled={isAutoCheckEnabled}
         />
         <ClueLists
@@ -194,6 +200,7 @@ export default function App({
           inputGrid={inputGrid}
           selection={selection}
           setSelection={setSelection}
+          references={references}
         />
       </main>
       <p className="sync-status" aria-live="polite">

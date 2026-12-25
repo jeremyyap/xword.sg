@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import CrosswordCell from "./CrosswordCell";
 import type { CellSelection, CrosswordData } from "./CrosswordData";
+import type { ClueReferences } from "./clueReferences";
 import { getClueStart } from "./gridUtils";
 
 type Props = {
@@ -8,6 +9,7 @@ type Props = {
   inputGrid: Array<Array<string>>;
   selection: CellSelection;
   setSelection: (selection: CellSelection) => void;
+  references: ClueReferences;
   isAutoCheckEnabled: boolean;
 };
 
@@ -16,6 +18,7 @@ export default function CrosswordGrid({
   inputGrid,
   selection,
   setSelection,
+  references,
   isAutoCheckEnabled,
 }: Props) {
   const {
@@ -106,6 +109,10 @@ export default function CrosswordGrid({
                   (selection.horizontal
                     ? mappedAcrossClues[row][col]
                     : mappedDownClues[row][col]) === activeClue
+                }
+                isReferenced={
+                  references.across.has(mappedAcrossClues[row][col]!) ||
+                  references.down.has(mappedDownClues[row][col]!)
                 }
                 isAutoCheckEnabled={isAutoCheckEnabled}
                 onClick={handleClick}

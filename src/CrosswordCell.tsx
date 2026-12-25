@@ -10,6 +10,7 @@ type Props = {
   cellInfo: CellData;
   isActiveCell: boolean;
   isActiveClue: boolean;
+  isReferenced: boolean;
   isAutoCheckEnabled: boolean;
   onClick: (activeCell: { row: number; col: number }) => void;
 };
@@ -21,6 +22,7 @@ export default function CrosswordCell({
   cellInfo,
   isActiveCell,
   isActiveClue,
+  isReferenced,
   input,
   isAutoCheckEnabled,
   onClick,
@@ -35,7 +37,9 @@ export default function CrosswordCell({
       ? "cell active-cell"
       : isActiveClue
         ? "cell active-clue"
-        : "cell";
+        : isReferenced
+          ? "cell referenced"
+          : "cell";
 
   const handleClick = () => onClick({ row, col });
 

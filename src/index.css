@@ -15,6 +15,8 @@
   --on-red: #ffffff;
   --on-blue: #ffffff;
   --on-yellow: #111111;
+  /* Answers that the selected clue mentions. */
+  --reference: #fbe8a0;
   /* The lines between blocks and cells. */
   --rule: var(--ink);
   /* Red used for text and marks on white or dark fields. */
@@ -47,6 +49,7 @@
     --red: #b03a31;
     --yellow: #c9a33a;
     --blue: #2e5492;
+    --reference: #5c4a1c;
     --red-text: #e8776c;
     --on-yellow: #111111;
 
@@ -212,8 +215,8 @@ a:focus-visible {
   color: var(--on-blue);
 }
 
-/* The grid: black lines, white fields; the active clue is blue and the
-   active cell yellow. */
+/* The grid: black lines, white fields; the active clue is blue, the
+   active cell yellow and answers the clue mentions pale yellow. */
 .crossword-grid {
   display: block;
   width: var(--board);
@@ -242,6 +245,9 @@ a:focus-visible {
     rect {
       fill: var(--ink);
     }
+  }
+  .referenced rect {
+    fill: var(--reference);
   }
   .active-clue {
     color: var(--on-blue);
@@ -373,6 +379,11 @@ a:focus-visible {
   /* The clue crossing the selected cell: a yellow block on its left. */
   &.crossing {
     box-shadow: inset 6px 0 0 var(--yellow);
+  }
+
+  /* Mentioned by the selected clue. */
+  &.referenced {
+    background: var(--reference);
   }
 
   &.active {
