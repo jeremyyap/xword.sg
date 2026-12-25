@@ -7,6 +7,8 @@ export type Progress = {
   seconds: number | null;
   // The letters the player had revealed, and "" elsewhere.
   revealedGrid: Grid;
+  // The player has used check, auto-check or reveal.
+  usedHints: boolean;
 };
 
 const storageKey = (date: string) => `xword:progress:${date}`;
@@ -46,6 +48,9 @@ export const savedReveals = (
 ): Grid =>
   isGrid(revealedGrid, height, width) ? revealedGrid : emptyGrid(height, width);
 
+// Saves from before this was tracked count as hinted: there's no telling.
+export const savedHints = (usedHints: unknown): boolean => usedHints !== false;
+
 export function loadLocal(
   date: string,
   height: number,
@@ -58,6 +63,7 @@ export function loadLocal(
           inputGrid: saved.inputGrid,
           seconds: savedSeconds(saved.seconds),
           revealedGrid: savedReveals(saved.revealedGrid, height, width),
+          usedHints: savedHints(saved.usedHints),
         }
       : null;
   } catch {

@@ -30,7 +30,6 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import {
   emptyGrid,
-  filledCount,
   loadLocal,
   type Progress,
   saveLocal,
@@ -75,11 +74,8 @@ export default function App({
   const [revealedGrid, setRevealedGrid] = useState(
     () => savedProgress?.revealedGrid ?? emptyGrid(height, width),
   );
-  const revealedCount = filledCount(revealedGrid);
-  const revealedText =
-    revealedCount === 0
-      ? ""
-      : ` with ${revealedCount} ${revealedCount === 1 ? "letter" : "letters"} revealed`;
+  const [usedHints, setUsedHints] = useState(savedProgress?.usedHints ?? false);
+  const hintsText = usedHints ? "" : " with no hints";
   // Puzzles left unfinished before solves were timed start from 0.
   const [stopwatch] = useState(
     () =>
@@ -103,7 +99,7 @@ export default function App({
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
-  // isDirty: the player has changed the grid in this session.
+  // isDirty: the player has changed the grid or used a hint in this session.
   const completed = useMemo(
     () => checkGrid(inputGrid, solutionGrid),
     [inputGrid, solutionGrid],
@@ -117,6 +113,7 @@ export default function App({
         inputGrid,
         seconds: stopwatch.getSeconds(),
         revealedGrid,
+        usedHints,
       });
     }
   });
@@ -151,13 +148,14 @@ export default function App({
         inputGrid,
         seconds: stopwatch.getSeconds(),
         revealedGrid,
+        usedHints,
       });
     }
-  }, [title, inputGrid, revealedGrid, isDirty, preview, stopwatch]);
+  }, [title, inputGrid, revealedGrid, usedHints, isDirty, preview, stopwatch]);
 
   // A newer copy from the server replaces the local one.
   const replaceProgress = useCallback(
-    ({ inputGrid, seconds, revealedGrid }: Progress) => {
+    ({ inputGrid, seconds, revealedGrid, usedHints }: Progress) => {
       // A finished solve keeps its time. Otherwise carry on from the longer
       // one, as this device may have been counting for a while.
       const newSeconds = checkGrid(inputGrid, solutionGrid)
@@ -166,7 +164,13 @@ export default function App({
       stopwatch.set(newSeconds);
       setInputGrid(inputGrid);
       setRevealedGrid(revealedGrid);
-      saveLocal(title, { inputGrid, seconds: newSeconds, revealedGrid });
+      setUsedHints(usedHints);
+      saveLocal(title, {
+        inputGrid,
+        seconds: newSeconds,
+        revealedGrid,
+        usedHints,
+      });
     },
     [title, solutionGrid, stopwatch],
   );
@@ -181,6 +185,7 @@ export default function App({
     width,
     inputGrid,
     revealedGrid,
+    usedHints,
     getSeconds: stopwatch.getSeconds,
     replaceProgress,
     hasEdited: isDirty,
@@ -232,12 +237,23 @@ export default function App({
     setSelection,
   );
 
-  const toggleAutoCheck = useCallback(
-    () => setIsAutoCheckEnabled((enabled) => !enabled),
-    [],
-  );
+  // Hints after the solve don't count.
+  const recordHint = () => {
+    if (!completed) {
+      setUsedHints(true);
+      setIsDirty(true);
+    }
+  };
+
+  const toggleAutoCheck = () => {
+    if (!isAutoCheckEnabled) {
+      recordHint();
+    }
+    setIsAutoCheckEnabled(!isAutoCheckEnabled);
+  };
 
   const handleCheck = (scope: CheckScope) => {
+    recordHint();
     const newCheckedGrid = checkedGrid.map((row) => [...row]);
     for (const { row, col } of getScopeCells(crosswordData, selection, scope)) {
       newCheckedGrid[row][col] = inputGrid[row][col];
@@ -245,14 +261,12 @@ export default function App({
     setCheckedGrid(newCheckedGrid);
   };
 
-  // Letters the player already had right don't count as revealed.
+  // Letters the player already had right aren't marked as revealed.
   const handleReveal = (scope: RevealScope) => {
+    recordHint();
     const cells = getScopeCells(crosswordData, selection, scope).filter(
       ({ row, col }) => inputGrid[row][col] !== solutionGrid[row][col],
     );
-    if (cells.length === 0) {
-      return;
-    }
     const newInputGrid = inputGrid.map((row) => [...row]);
     const newRevealedGrid = revealedGrid.map((row) => [...row]);
     for (const { row, col } of cells) {
@@ -261,7 +275,6 @@ export default function App({
     }
     setInputGrid(newInputGrid);
     setRevealedGrid(newRevealedGrid);
-    setIsDirty(true);
   };
 
   const onShare = useCallback(async () => {
@@ -270,7 +283,7 @@ export default function App({
     const text =
       seconds === null
         ? "Check out this XWord puzzle!"
-        : `I solved this XWord puzzle in ${formatTime(seconds)}${revealedText}.`;
+        : `I solved this XWord puzzle in ${formatTime(seconds)}${hintsText}.`;
     const shareData = {
       title: `XWord for ${ipuzData.title}`,
       text,
@@ -283,7 +296,7 @@ export default function App({
         .writeText(`${text}\n${url}`)
         .then(() => alert("Copied to clipboard"));
     }
-  }, [ipuzData, stopwatch, revealedText]);
+  }, [ipuzData, stopwatch, hintsText]);
 
   return (
     <>
@@ -353,7 +366,7 @@ export default function App({
             {stopwatch.getSeconds() !== null && (
               <>
                 You solved it in <SolveTimer stopwatch={stopwatch} />
-                {revealedText}.{" "}
+                {hintsText}.{" "}
               </>
             )}
             New puzzles are published at 10AM every day.
