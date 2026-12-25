@@ -5,7 +5,7 @@ import {
   IconPencil,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import CheckMenu, { type CheckScope } from "./CheckMenu";
+import CheckMenu, { type CheckScope, type RevealScope } from "./CheckMenu";
 import Sidebar from "./Sidebar";
 import SolveTimer from "./SolveTimer";
 import type { Stopwatch } from "./stopwatch";
@@ -17,6 +17,7 @@ type Props = {
   openInfo: () => void;
   toggleAutoCheck: () => void;
   onCheck: (scope: CheckScope) => void;
+  onReveal: (scope: RevealScope) => void;
   // Set in the builder's preview, in place of the archives.
   onExitPreview?: () => void;
 };
@@ -28,6 +29,7 @@ export default function Header({
   openInfo,
   toggleAutoCheck,
   onCheck,
+  onReveal,
   onExitPreview,
 }: Props) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -60,6 +62,7 @@ export default function Header({
           isAutoCheckEnabled={isAutoCheckEnabled}
           toggleAutoCheck={toggleAutoCheck}
           onCheck={onCheck}
+          onReveal={onReveal}
         />
         {onExitPreview ? (
           <button

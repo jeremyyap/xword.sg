@@ -12,6 +12,7 @@ import {
   type Grid,
   isGrid,
   type Progress,
+  savedReveals,
   savedSeconds,
 } from "./localProgress";
 
@@ -27,6 +28,8 @@ type Options = {
   height: number;
   width: number;
   inputGrid: Grid;
+  // Changes only along with inputGrid.
+  revealedGrid: Grid;
   // The solve time so far. Must be stable between renders.
   getSeconds: () => number | null;
   replaceProgress: (progress: Progress) => void;
@@ -42,6 +45,7 @@ export default function useServerSync({
   height,
   width,
   inputGrid,
+  revealedGrid,
   getSeconds,
   replaceProgress,
   hasEdited,
@@ -52,6 +56,7 @@ export default function useServerSync({
   const [status, setStatus] = useState<SyncStatus>("idle");
 
   const latestGrid = useRef(inputGrid);
+  const latestReveals = useRef(revealedGrid);
   const prepared = useRef<{ grid: Grid; save: PreparedSave } | null>(null);
   const token = useRef<string | null>(null);
   // The server copy has been loaded and merged, so uploads can't overwrite
@@ -63,23 +68,26 @@ export default function useServerSync({
 
   useEffect(() => {
     latestGrid.current = inputGrid;
+    latestReveals.current = revealedGrid;
     if (hasEdited) {
       unsynced.current = true;
     }
-  }, [inputGrid, hasEdited]);
+  }, [inputGrid, revealedGrid, hasEdited]);
 
   // Keep a ready-to-send body for the current grid, with the time so far.
   useEffect(() => {
     let current = true;
-    prepareSave({ inputGrid, seconds: getSeconds() }).then((save) => {
-      if (current) {
-        prepared.current = { grid: inputGrid, save };
-      }
-    });
+    prepareSave({ inputGrid, seconds: getSeconds(), revealedGrid }).then(
+      (save) => {
+        if (current) {
+          prepared.current = { grid: inputGrid, save };
+        }
+      },
+    );
     return () => {
       current = false;
     };
-  }, [inputGrid, getSeconds]);
+  }, [inputGrid, revealedGrid, getSeconds]);
 
   const getToken = useCallback(async () => {
     try {
@@ -118,6 +126,13 @@ export default function useServerSync({
         replaceProgress({
           inputGrid: serverGrid,
           seconds: savedSeconds(server?.seconds),
+          // Letters revealed on either device count.
+          revealedGrid: savedReveals(server?.revealedGrid, height, width).map(
+            (cells, row) =>
+              cells.map(
+                (letter, col) => letter || latestReveals.current[row][col],
+              ),
+          ),
         });
       } else if (localCount > serverCount) {
         unsynced.current = true;
@@ -151,7 +166,11 @@ export default function useServerSync({
       const save =
         prepared.current?.grid === grid
           ? prepared.current.save
-          : await prepareSave({ inputGrid: grid, seconds: getSeconds() });
+          : await prepareSave({
+              inputGrid: grid,
+              seconds: getSeconds(),
+              revealedGrid: latestReveals.current,
+            });
       await sendSave(accessToken, date, save);
     } catch {
       unsynced.current = true;

@@ -13,6 +13,8 @@ type Props = {
   isAutoCheckEnabled: boolean;
   // The letters covered by past checks. Wrong ones are marked until changed.
   checkedGrid: Array<Array<string>>;
+  // The letters the player had revealed, marked while they're in place.
+  revealedGrid: Array<Array<string>>;
 };
 
 export default function CrosswordGrid({
@@ -23,6 +25,7 @@ export default function CrosswordGrid({
   references,
   isAutoCheckEnabled,
   checkedGrid,
+  revealedGrid,
 }: Props) {
   const {
     dimensions: { height, width },
@@ -122,6 +125,7 @@ export default function CrosswordGrid({
                   input !== solutionGrid[row][col] &&
                   (isAutoCheckEnabled || input === checkedGrid[row][col])
                 }
+                isRevealed={input !== "" && input === revealedGrid[row][col]}
                 onClick={handleClick}
               />
             );

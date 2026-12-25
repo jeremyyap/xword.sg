@@ -261,6 +261,11 @@ a:focus-visible {
   }
 }
 
+/* A thicker line between checking and revealing. */
+.check-menu [role="separator"] {
+  height: 2px;
+}
+
 .header-archives {
   background: var(--blue);
   color: var(--on-blue);
@@ -387,6 +392,17 @@ a:focus-visible {
   .active-clue .wrong-mark,
   .active-cell .wrong-mark {
     stroke: var(--ink);
+  }
+
+  /* A revealed letter: a red corner. */
+  .revealed-mark {
+    fill: var(--red-text);
+  }
+  .active-clue .revealed-mark {
+    fill: var(--yellow);
+  }
+  .active-cell .revealed-mark {
+    fill: var(--ink);
   }
 
   .circle-mark {

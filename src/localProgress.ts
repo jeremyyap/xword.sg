@@ -1,8 +1,13 @@
 // Progress kept in the browser for every player, keyed by puzzle date.
 
 export type Grid = string[][];
-// seconds is null in saves from before solves were timed.
-export type Progress = { inputGrid: Grid; seconds: number | null };
+export type Progress = {
+  inputGrid: Grid;
+  // Null in saves from before solves were timed.
+  seconds: number | null;
+  // The letters the player had revealed, and "" elsewhere.
+  revealedGrid: Grid;
+};
 
 const storageKey = (date: string) => `xword:progress:${date}`;
 
@@ -29,6 +34,18 @@ export const savedSeconds = (seconds: unknown): number | null =>
     ? seconds
     : null;
 
+export const emptyGrid = (height: number, width: number): Grid =>
+  Array.from({ length: height }, () => new Array(width).fill(""));
+
+// The revealed letters of a save, from the browser or the server. Saves from
+// before letters could be revealed have none.
+export const savedReveals = (
+  revealedGrid: unknown,
+  height: number,
+  width: number,
+): Grid =>
+  isGrid(revealedGrid, height, width) ? revealedGrid : emptyGrid(height, width);
+
 export function loadLocal(
   date: string,
   height: number,
@@ -40,6 +57,7 @@ export function loadLocal(
       ? {
           inputGrid: saved.inputGrid,
           seconds: savedSeconds(saved.seconds),
+          revealedGrid: savedReveals(saved.revealedGrid, height, width),
         }
       : null;
   } catch {
@@ -47,14 +65,11 @@ export function loadLocal(
   }
 }
 
-export function saveLocal(
-  date: string,
-  { inputGrid, seconds }: Progress,
-): void {
+export function saveLocal(date: string, progress: Progress): void {
   try {
     localStorage.setItem(
       storageKey(date),
-      JSON.stringify({ inputGrid, seconds, updatedAt: Date.now() }),
+      JSON.stringify({ ...progress, updatedAt: Date.now() }),
     );
   } catch {
     // Storage full or disabled: the server copy still works when logged in.

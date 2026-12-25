@@ -24,11 +24,13 @@ import "react-simple-keyboard/build/css/index.css";
 import useMediaQuery from "./useMediaQuery";
 import Modal from "./Modal";
 import Header from "./Header";
-import type { CheckScope } from "./CheckMenu";
+import type { CheckScope, RevealScope } from "./CheckMenu";
 import DatePicker from "react-datepicker";
 
 import "react-datepicker/dist/react-datepicker.css";
 import {
+  emptyGrid,
+  filledCount,
   loadLocal,
   type Progress,
   saveLocal,
@@ -64,20 +66,20 @@ export default function App({
     solution: solutionGrid,
   } = crosswordData;
 
-  const getInitialState = (height: number, width: number) =>
-    Array.from(
-      {
-        length: height,
-      },
-      () => new Array(width).fill(""),
-    );
-
   const [savedProgress] = useState(() =>
     preview ? null : loadLocal(title, height, width),
   );
   const [inputGrid, setInputGrid] = useState(
-    () => savedProgress?.inputGrid ?? getInitialState(height, width),
+    () => savedProgress?.inputGrid ?? emptyGrid(height, width),
   );
+  const [revealedGrid, setRevealedGrid] = useState(
+    () => savedProgress?.revealedGrid ?? emptyGrid(height, width),
+  );
+  const revealedCount = filledCount(revealedGrid);
+  const revealedText =
+    revealedCount === 0
+      ? ""
+      : ` with ${revealedCount} ${revealedCount === 1 ? "letter" : "letters"} revealed`;
   // Puzzles left unfinished before solves were timed start from 0.
   const [stopwatch] = useState(
     () =>
@@ -95,7 +97,7 @@ export default function App({
     useState(false);
   const [isAutoCheckEnabled, setIsAutoCheckEnabled] = useState(false);
   const [checkedGrid, setCheckedGrid] = useState(() =>
-    getInitialState(height, width),
+    emptyGrid(height, width),
   );
   const [isDatepickerOpen, setIsDatepickerOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
@@ -111,7 +113,11 @@ export default function App({
 
   const saveTime = useEffectEvent(() => {
     if (!preview) {
-      saveLocalTime(title, { inputGrid, seconds: stopwatch.getSeconds() });
+      saveLocalTime(title, {
+        inputGrid,
+        seconds: stopwatch.getSeconds(),
+        revealedGrid,
+      });
     }
   });
 
@@ -141,13 +147,17 @@ export default function App({
 
   useEffect(() => {
     if (isDirty && !preview) {
-      saveLocal(title, { inputGrid, seconds: stopwatch.getSeconds() });
+      saveLocal(title, {
+        inputGrid,
+        seconds: stopwatch.getSeconds(),
+        revealedGrid,
+      });
     }
-  }, [title, inputGrid, isDirty, preview, stopwatch]);
+  }, [title, inputGrid, revealedGrid, isDirty, preview, stopwatch]);
 
   // A newer copy from the server replaces the local one.
   const replaceProgress = useCallback(
-    ({ inputGrid, seconds }: Progress) => {
+    ({ inputGrid, seconds, revealedGrid }: Progress) => {
       // A finished solve keeps its time. Otherwise carry on from the longer
       // one, as this device may have been counting for a while.
       const newSeconds = checkGrid(inputGrid, solutionGrid)
@@ -155,7 +165,8 @@ export default function App({
         : Math.max(seconds ?? 0, stopwatch.getSeconds() ?? 0);
       stopwatch.set(newSeconds);
       setInputGrid(inputGrid);
-      saveLocal(title, { inputGrid, seconds: newSeconds });
+      setRevealedGrid(revealedGrid);
+      saveLocal(title, { inputGrid, seconds: newSeconds, revealedGrid });
     },
     [title, solutionGrid, stopwatch],
   );
@@ -169,6 +180,7 @@ export default function App({
     height,
     width,
     inputGrid,
+    revealedGrid,
     getSeconds: stopwatch.getSeconds,
     replaceProgress,
     hasEdited: isDirty,
@@ -233,13 +245,32 @@ export default function App({
     setCheckedGrid(newCheckedGrid);
   };
 
+  // Letters the player already had right don't count as revealed.
+  const handleReveal = (scope: RevealScope) => {
+    const cells = getScopeCells(crosswordData, selection, scope).filter(
+      ({ row, col }) => inputGrid[row][col] !== solutionGrid[row][col],
+    );
+    if (cells.length === 0) {
+      return;
+    }
+    const newInputGrid = inputGrid.map((row) => [...row]);
+    const newRevealedGrid = revealedGrid.map((row) => [...row]);
+    for (const { row, col } of cells) {
+      newInputGrid[row][col] = solutionGrid[row][col];
+      newRevealedGrid[row][col] = solutionGrid[row][col];
+    }
+    setInputGrid(newInputGrid);
+    setRevealedGrid(newRevealedGrid);
+    setIsDirty(true);
+  };
+
   const onShare = useCallback(async () => {
     const url = `${SITE_URL}/?t=${ipuzData.title}`;
     const seconds = stopwatch.getSeconds();
     const text =
       seconds === null
         ? "Check out this XWord puzzle!"
-        : `I solved this XWord puzzle in ${formatTime(seconds)}.`;
+        : `I solved this XWord puzzle in ${formatTime(seconds)}${revealedText}.`;
     const shareData = {
       title: `XWord for ${ipuzData.title}`,
       text,
@@ -252,7 +283,7 @@ export default function App({
         .writeText(`${text}\n${url}`)
         .then(() => alert("Copied to clipboard"));
     }
-  }, [ipuzData, stopwatch]);
+  }, [ipuzData, stopwatch, revealedText]);
 
   return (
     <>
@@ -265,6 +296,7 @@ export default function App({
           openInfo={() => setIsInfoOpen(true)}
           toggleAutoCheck={toggleAutoCheck}
           onCheck={handleCheck}
+          onReveal={handleReveal}
         />
         <CrosswordGrid
           data={crosswordData}
@@ -274,6 +306,7 @@ export default function App({
           references={references}
           isAutoCheckEnabled={isAutoCheckEnabled}
           checkedGrid={checkedGrid}
+          revealedGrid={revealedGrid}
         />
         <ClueLists
           data={crosswordData}
@@ -319,7 +352,8 @@ export default function App({
             Congratulations!{" "}
             {stopwatch.getSeconds() !== null && (
               <>
-                You solved it in <SolveTimer stopwatch={stopwatch} />.{" "}
+                You solved it in <SolveTimer stopwatch={stopwatch} />
+                {revealedText}.{" "}
               </>
             )}
             New puzzles are published at 10AM every day.
