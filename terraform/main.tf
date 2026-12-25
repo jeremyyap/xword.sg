@@ -44,15 +44,16 @@ locals {
   site_url   = "https://${var.domain}"
 
   mime_types = {
-    "html"  = "text/html"
-    "css"   = "text/css"
-    "js"    = "text/javascript"
-    "json"  = "application/json"
-    "woff2" = "font/woff2"
-    "svg"   = "image/svg+xml"
-    "png"   = "image/png"
-    "ico"   = "image/x-icon"
-    "dict"  = "text/plain; charset=utf-8"
+    "html"        = "text/html"
+    "css"         = "text/css"
+    "js"          = "text/javascript"
+    "json"        = "application/json"
+    "webmanifest" = "application/manifest+json"
+    "woff2"       = "font/woff2"
+    "svg"         = "image/svg+xml"
+    "png"         = "image/png"
+    "ico"         = "image/x-icon"
+    "dict"        = "text/plain; charset=utf-8"
   }
 }
 
