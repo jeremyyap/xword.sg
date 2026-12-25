@@ -97,7 +97,6 @@ export default function App({
   const [checkedGrid, setCheckedGrid] = useState(() =>
     getInitialState(height, width),
   );
-  const [checkResult, setCheckResult] = useState("");
   const [isDatepickerOpen, setIsDatepickerOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -191,7 +190,6 @@ export default function App({
         return newInputGrid;
       });
       setIsDirty(true);
-      setCheckResult("");
     },
     [completed],
   );
@@ -228,24 +226,11 @@ export default function App({
   );
 
   const handleCheck = (scope: CheckScope) => {
-    const filled = getScopeCells(crosswordData, selection, scope).filter(
-      ({ row, col }) => inputGrid[row][col] !== "",
-    );
-    const wrong = filled.filter(
-      ({ row, col }) => inputGrid[row][col] !== solutionGrid[row][col],
-    );
     const newCheckedGrid = checkedGrid.map((row) => [...row]);
-    for (const { row, col } of wrong) {
+    for (const { row, col } of getScopeCells(crosswordData, selection, scope)) {
       newCheckedGrid[row][col] = inputGrid[row][col];
     }
     setCheckedGrid(newCheckedGrid);
-    setCheckResult(
-      filled.length === 0
-        ? "Nothing to check yet"
-        : wrong.length === 0
-          ? "No mistakes"
-          : `${wrong.length} wrong ${wrong.length === 1 ? "letter" : "letters"}`,
-    );
   };
 
   const onShare = useCallback(async () => {
@@ -299,9 +284,8 @@ export default function App({
         />
       </main>
       <p className="sync-status" aria-live="polite">
-        {checkResult ||
-          (syncStatus === "syncing" && "Syncing...") ||
-          (syncStatus === "login-required" && "Log in again to sync")}
+        {syncStatus === "syncing" && "Syncing..."}
+        {syncStatus === "login-required" && "Log in again to sync"}
       </p>
       {hasTouchScreen && (
         <Keyboard

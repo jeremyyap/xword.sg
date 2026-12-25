@@ -11,7 +11,7 @@ type Props = {
   setSelection: (selection: CellSelection) => void;
   references: ClueReferences;
   isAutoCheckEnabled: boolean;
-  // The wrong letters found by past checks, marked until they are changed.
+  // The letters covered by past checks. Wrong ones are marked until changed.
   checkedGrid: Array<Array<string>>;
 };
 

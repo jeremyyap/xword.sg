@@ -541,12 +541,6 @@ a:focus-visible {
   color: var(--muted);
   font-size: 14px;
   text-align: center;
-
-  /* Fit between the clue bar and the on-screen keyboard. */
-  @media (pointer: coarse) {
-    margin-top: 0;
-    line-height: 1.3;
-  }
 }
 
 /* Dialogs: a framed panel with a strip of red, yellow and blue on top. */
