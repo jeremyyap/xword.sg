@@ -222,7 +222,7 @@ export default function App({
     const text =
       seconds === null
         ? "Check out this XWord puzzle!"
-        : `I solved this XWord puzzle in ${formatTime(seconds)}. Can you beat my time?`;
+        : `I solved this XWord puzzle in ${formatTime(seconds)}.`;
     const shareData = {
       title: `XWord for ${ipuzData.title}`,
       text,
