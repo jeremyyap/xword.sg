@@ -2,7 +2,13 @@ import ClueLists from "./ClueLists";
 import CrosswordGrid from "./CrosswordGrid";
 import { getReferencedClues } from "./clueReferences";
 import { SITE_URL } from "./config";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import {
+  useState,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+} from "react";
 import type { CellSelection, IpuzData } from "./CrosswordData";
 import {
   getInitialActiveState,
@@ -20,7 +26,14 @@ import Header from "./Header";
 import DatePicker from "react-datepicker";
 
 import "react-datepicker/dist/react-datepicker.css";
-import { loadLocal, saveLocal } from "./localProgress";
+import {
+  loadLocal,
+  type Progress,
+  saveLocal,
+  saveLocalTime,
+} from "./localProgress";
+import SolveTimer from "./SolveTimer";
+import { formatTime, Stopwatch } from "./stopwatch";
 import useServerSync from "./useServerSync";
 
 type Props = {
@@ -57,10 +70,19 @@ export default function App({
       () => new Array(width).fill(""),
     );
 
+  const [savedProgress] = useState(() =>
+    preview ? null : loadLocal(title, height, width),
+  );
   const [inputGrid, setInputGrid] = useState(
+    () => savedProgress?.inputGrid ?? getInitialState(height, width),
+  );
+  // Puzzles left unfinished before solves were timed start from 0.
+  const [stopwatch] = useState(
     () =>
-      (preview ? null : loadLocal(title, height, width)) ??
-      getInitialState(height, width),
+      new Stopwatch(
+        savedProgress?.seconds ??
+          (checkGrid(inputGrid, solutionGrid) ? null : 0),
+      ),
   );
   const [selection, setSelection] = useState(getInitialActiveState(puzzleGrid));
   const references = useMemo(
@@ -82,19 +104,55 @@ export default function App({
   // Congratulate only when the solve happens in this session.
   const isCompleteModalOpen = completed && isDirty && !isCompleteModalDismissed;
 
+  const saveTime = useEffectEvent(() => {
+    if (!preview) {
+      saveLocalTime(title, { inputGrid, seconds: stopwatch.getSeconds() });
+    }
+  });
+
+  // Time the solve while the page is on screen. The time is saved on every
+  // pause, so reloading doesn't reset it.
+  useEffect(() => {
+    if (completed) {
+      return;
+    }
+    const pause = () => {
+      stopwatch.stop();
+      saveTime();
+    };
+    const update = () =>
+      document.visibilityState === "visible" ? stopwatch.start() : pause();
+    update();
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("pagehide", pause);
+    window.addEventListener("pageshow", update);
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("pagehide", pause);
+      window.removeEventListener("pageshow", update);
+      pause();
+    };
+  }, [completed, stopwatch]);
+
   useEffect(() => {
     if (isDirty && !preview) {
-      saveLocal(title, inputGrid);
+      saveLocal(title, { inputGrid, seconds: stopwatch.getSeconds() });
     }
-  }, [title, inputGrid, isDirty, preview]);
+  }, [title, inputGrid, isDirty, preview, stopwatch]);
 
   // A newer copy from the server replaces the local one.
-  const replaceInputGrid = useCallback(
-    (grid: string[][]) => {
-      setInputGrid(grid);
-      saveLocal(title, grid);
+  const replaceProgress = useCallback(
+    ({ inputGrid, seconds }: Progress) => {
+      // A finished solve keeps its time. Otherwise carry on from the longer
+      // one, as this device may have been counting for a while.
+      const newSeconds = checkGrid(inputGrid, solutionGrid)
+        ? seconds
+        : Math.max(seconds ?? 0, stopwatch.getSeconds() ?? 0);
+      stopwatch.set(newSeconds);
+      setInputGrid(inputGrid);
+      saveLocal(title, { inputGrid, seconds: newSeconds });
     },
-    [title],
+    [title, solutionGrid, stopwatch],
   );
 
   // Phones and tablets get an on-screen keyboard: there's no text field to
@@ -106,7 +164,8 @@ export default function App({
     height,
     width,
     inputGrid,
-    setInputGrid: replaceInputGrid,
+    getSeconds: stopwatch.getSeconds,
+    replaceProgress,
     hasEdited: isDirty,
     completed,
     enabled: !preview,
@@ -163,24 +222,30 @@ export default function App({
 
   const onShare = useCallback(async () => {
     const url = `${SITE_URL}/?t=${ipuzData.title}`;
+    const seconds = stopwatch.getSeconds();
+    const text =
+      seconds === null
+        ? "Check out this XWord puzzle!"
+        : `I solved this XWord puzzle in ${formatTime(seconds)}.`;
     const shareData = {
       title: `XWord for ${ipuzData.title}`,
-      text: "Check out this XWord puzzle!",
+      text,
       url,
     };
     if (navigator.share && navigator.canShare(shareData)) {
       await navigator.share(shareData);
     } else {
       await navigator.clipboard
-        .writeText(url)
-        .then(() => alert("Link copied to clipboard"));
+        .writeText(`${text}\n${url}`)
+        .then(() => alert("Copied to clipboard"));
     }
-  }, [ipuzData]);
+  }, [ipuzData, stopwatch]);
 
   return (
     <>
       <main className="board">
         <Header
+          stopwatch={stopwatch}
           isAutoCheckEnabled={isAutoCheckEnabled}
           openDatepicker={() => setIsDatepickerOpen(true)}
           onExitPreview={preview?.onExit}
@@ -235,7 +300,15 @@ export default function App({
       )}
       {isCompleteModalOpen && !preview && (
         <Modal onHide={() => setIsCompleteModalDismissed(true)}>
-          <p>Congratulations! New puzzles are published at 10AM every day.</p>
+          <p>
+            Congratulations!{" "}
+            {stopwatch.getSeconds() !== null && (
+              <>
+                You solved it in <SolveTimer stopwatch={stopwatch} />.{" "}
+              </>
+            )}
+            New puzzles are published at 10AM every day.
+          </p>
           <p>
             Join the{" "}
             <a href="https://t.me/xwordsg" target="_blank" rel="noreferrer">

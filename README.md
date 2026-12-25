@@ -3,8 +3,9 @@
 Daily crosswords with a local twist, at https://xword.jeremyy.dev.
 
 A React app that shows one puzzle per day, published at 10am Singapore
-time. Progress is kept in the browser and, for logged-in players, synced
-to the server every 30 seconds so it follows them across devices.
+time, and times the solve. Progress is kept in the browser and, for
+logged-in players, synced to the server every 30 seconds so it follows
+them across devices.
 
 To build your own crossword grids with this code, with or without an AI
 assistant, see [docs/grids.md](docs/grids.md).
