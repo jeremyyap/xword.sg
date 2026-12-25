@@ -2,11 +2,11 @@ import { API_URL } from "./config";
 
 // seconds: the solve time so far. Missing in saves from before solves were
 // timed, and null for puzzles finished back then.
-// revealedGrid, usedHints: missing in saves from before they were tracked.
+// checkedGrid, usedHints: missing in saves from before they were tracked.
 export type SavedState = {
   inputGrid: string[][];
   seconds?: number | null;
-  revealedGrid?: string[][];
+  checkedGrid?: string[][];
   usedHints?: boolean;
 };
 

@@ -12,8 +12,8 @@ import {
   type Grid,
   isGrid,
   type Progress,
+  savedChecks,
   savedHints,
-  savedReveals,
   savedSeconds,
 } from "./localProgress";
 
@@ -29,7 +29,7 @@ type Options = {
   height: number;
   width: number;
   inputGrid: Grid;
-  revealedGrid: Grid;
+  checkedGrid: Grid;
   usedHints: boolean;
   // The solve time so far. Must be stable between renders.
   getSeconds: () => number | null;
@@ -46,7 +46,7 @@ export default function useServerSync({
   height,
   width,
   inputGrid,
-  revealedGrid,
+  checkedGrid,
   usedHints,
   getSeconds,
   replaceProgress,
@@ -58,7 +58,7 @@ export default function useServerSync({
   const [status, setStatus] = useState<SyncStatus>("idle");
 
   const latestGrid = useRef(inputGrid);
-  const latestHints = useRef({ revealedGrid, usedHints });
+  const latestHints = useRef({ checkedGrid, usedHints });
   // Null until the latest progress is ready to send.
   const prepared = useRef<PreparedSave | null>(null);
   const token = useRef<string | null>(null);
@@ -71,11 +71,11 @@ export default function useServerSync({
 
   useEffect(() => {
     latestGrid.current = inputGrid;
-    latestHints.current = { revealedGrid, usedHints };
+    latestHints.current = { checkedGrid, usedHints };
     if (hasEdited) {
       unsynced.current = true;
     }
-  }, [inputGrid, revealedGrid, usedHints, hasEdited]);
+  }, [inputGrid, checkedGrid, usedHints, hasEdited]);
 
   // Keep a ready-to-send body for the current grid, with the time so far.
   useEffect(() => {
@@ -84,7 +84,7 @@ export default function useServerSync({
     prepareSave({
       inputGrid,
       seconds: getSeconds(),
-      revealedGrid,
+      checkedGrid,
       usedHints,
     }).then((save) => {
       if (current) {
@@ -94,7 +94,7 @@ export default function useServerSync({
     return () => {
       current = false;
     };
-  }, [inputGrid, revealedGrid, usedHints, getSeconds]);
+  }, [inputGrid, checkedGrid, usedHints, getSeconds]);
 
   const getToken = useCallback(async () => {
     try {
@@ -132,23 +132,32 @@ export default function useServerSync({
       // either device.
       const local = latestHints.current;
       const serverHints = serverGrid !== null && savedHints(server?.usedHints);
+      const isServerAhead = serverGrid !== null && serverCount > localCount;
+      const newGrid = isServerAhead ? serverGrid : latestGrid.current;
       const hints = {
-        revealedGrid: savedReveals(server?.revealedGrid, height, width).map(
+        // Where the devices checked different letters, the one in the grid
+        // matters.
+        checkedGrid: savedChecks(server?.checkedGrid, height, width).map(
           (cells, row) =>
-            cells.map((letter, col) => letter || local.revealedGrid[row][col]),
+            cells.map((letter, col) => {
+              const localLetter = local.checkedGrid[row][col];
+              return localLetter === newGrid[row][col]
+                ? localLetter
+                : letter || localLetter;
+            }),
         ),
         usedHints: serverHints || local.usedHints,
       };
-      if (serverGrid && serverCount > localCount) {
+      if (isServerAhead) {
         replaceProgress({
-          inputGrid: serverGrid,
+          inputGrid: newGrid,
           seconds: savedSeconds(server?.seconds),
           ...hints,
         });
       } else {
-        if (serverHints && !local.usedHints) {
+        if (serverHints) {
           replaceProgress({
-            inputGrid: latestGrid.current,
+            inputGrid: newGrid,
             seconds: getSeconds(),
             ...hints,
           });

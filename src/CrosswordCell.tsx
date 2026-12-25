@@ -11,7 +11,7 @@ type Props = {
   isActiveClue: boolean;
   isReferenced: boolean;
   isWrong: boolean;
-  isRevealed: boolean;
+  isConfirmed: boolean;
   onClick: (activeCell: { row: number; col: number }) => void;
 };
 
@@ -24,7 +24,7 @@ export default function CrosswordCell({
   isReferenced,
   input,
   isWrong,
-  isRevealed,
+  isConfirmed,
   onClick,
 }: Props) {
   const clueNumber = getClueNumber(cellInfo);
@@ -77,10 +77,10 @@ export default function CrosswordCell({
         {input}
       </text>
       {isWrong && cross}
-      {isRevealed && (
+      {isConfirmed && (
         <path
           d={`M${col + 0.76} ${row}h0.24v0.24z`}
-          className="revealed-mark"
+          className="confirmed-mark"
         />
       )}
       {getCellDecoration(cellInfo, row, col)}

@@ -16,6 +16,7 @@ import {
   checkGrid,
   getNextCell,
   getPreviousCell,
+  isConfirmed,
 } from "./gridUtils";
 import useCrosswordData from "./useCrosswordData";
 import useKeydownListener from "./useKeydownListener";
@@ -30,6 +31,7 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import {
   emptyGrid,
+  type Grid,
   loadLocal,
   type Progress,
   saveLocal,
@@ -71,8 +73,10 @@ export default function App({
   const [inputGrid, setInputGrid] = useState(
     () => savedProgress?.inputGrid ?? emptyGrid(height, width),
   );
-  const [revealedGrid, setRevealedGrid] = useState(
-    () => savedProgress?.revealedGrid ?? emptyGrid(height, width),
+  // The letters covered by past checks and reveals. Right ones are locked, and
+  // wrong ones are marked until changed.
+  const [checkedGrid, setCheckedGrid] = useState(
+    () => savedProgress?.checkedGrid ?? emptyGrid(height, width),
   );
   const [usedHints, setUsedHints] = useState(savedProgress?.usedHints ?? false);
   const hintsText = usedHints ? "" : " with no hints";
@@ -92,9 +96,6 @@ export default function App({
   const [isCompleteModalDismissed, setIsCompleteModalDismissed] =
     useState(false);
   const [isAutoCheckEnabled, setIsAutoCheckEnabled] = useState(false);
-  const [checkedGrid, setCheckedGrid] = useState(() =>
-    emptyGrid(height, width),
-  );
   const [isDatepickerOpen, setIsDatepickerOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -112,7 +113,7 @@ export default function App({
       saveLocalTime(title, {
         inputGrid,
         seconds: stopwatch.getSeconds(),
-        revealedGrid,
+        checkedGrid,
         usedHints,
       });
     }
@@ -147,15 +148,15 @@ export default function App({
       saveLocal(title, {
         inputGrid,
         seconds: stopwatch.getSeconds(),
-        revealedGrid,
+        checkedGrid,
         usedHints,
       });
     }
-  }, [title, inputGrid, revealedGrid, usedHints, isDirty, preview, stopwatch]);
+  }, [title, inputGrid, checkedGrid, usedHints, isDirty, preview, stopwatch]);
 
   // A newer copy from the server replaces the local one.
   const replaceProgress = useCallback(
-    ({ inputGrid, seconds, revealedGrid, usedHints }: Progress) => {
+    ({ inputGrid, seconds, checkedGrid, usedHints }: Progress) => {
       // A finished solve keeps its time. Otherwise carry on from the longer
       // one, as this device may have been counting for a while.
       const newSeconds = checkGrid(inputGrid, solutionGrid)
@@ -163,12 +164,12 @@ export default function App({
         : Math.max(seconds ?? 0, stopwatch.getSeconds() ?? 0);
       stopwatch.set(newSeconds);
       setInputGrid(inputGrid);
-      setRevealedGrid(revealedGrid);
+      setCheckedGrid(checkedGrid);
       setUsedHints(usedHints);
       saveLocal(title, {
         inputGrid,
         seconds: newSeconds,
-        revealedGrid,
+        checkedGrid,
         usedHints,
       });
     },
@@ -184,7 +185,7 @@ export default function App({
     height,
     width,
     inputGrid,
-    revealedGrid,
+    checkedGrid,
     usedHints,
     getSeconds: stopwatch.getSeconds,
     replaceProgress,
@@ -193,88 +194,109 @@ export default function App({
     enabled: !preview,
   });
 
+  const isLocked = useCallback(
+    ({ row, col }: CellSelection) =>
+      isConfirmed(
+        inputGrid[row][col],
+        checkedGrid[row][col],
+        solutionGrid[row][col],
+      ),
+    [inputGrid, checkedGrid, solutionGrid],
+  );
+
   const handleInput = useCallback(
     (input: string, cell: CellSelection) => {
-      if (completed) {
+      if (completed || isLocked(cell)) {
         return;
       }
 
+      const { row, col } = cell;
       setInputGrid((inputGrid) => {
-        const { row, col } = cell;
         const newInputGrid = [...inputGrid];
         newInputGrid[row] = [...newInputGrid[row]];
         newInputGrid[row][col] = input;
         return newInputGrid;
       });
+      if (isAutoCheckEnabled && input !== "") {
+        setCheckedGrid((checkedGrid) => {
+          const newCheckedGrid = [...checkedGrid];
+          newCheckedGrid[row] = [...newCheckedGrid[row]];
+          newCheckedGrid[row][col] = input;
+          return newCheckedGrid;
+        });
+      }
       setIsDirty(true);
     },
-    [completed],
+    [completed, isLocked, isAutoCheckEnabled],
   );
+
+  // Clears the selected cell or, if there's nothing to clear, the one before.
+  const handleBackspace = useCallback(() => {
+    if (inputGrid[selection.row][selection.col] === "" || isLocked(selection)) {
+      const previous = getPreviousCell(puzzleGrid, selection);
+      handleInput("", previous);
+      setSelection(previous);
+    } else {
+      handleInput("", selection);
+    }
+  }, [handleInput, isLocked, inputGrid, puzzleGrid, selection]);
 
   const handleKeyboardPress = useCallback(
     (button: string) => {
       if (button === "{bksp}") {
-        const currentCellValue = inputGrid[selection.row][selection.col];
-        if (currentCellValue === "") {
-          handleInput("", getPreviousCell(puzzleGrid, selection));
-          setSelection(getPreviousCell(puzzleGrid, selection));
-        } else {
-          handleInput("", selection);
-        }
+        handleBackspace();
       } else {
         handleInput(button, selection);
         setSelection((selection) => getNextCell(puzzleGrid, selection));
       }
     },
-    [handleInput, selection, inputGrid, puzzleGrid],
+    [handleInput, handleBackspace, selection, puzzleGrid],
   );
 
   useKeydownListener(
     handleInput,
-    inputGrid,
+    handleBackspace,
     puzzleGrid,
     selection,
     setSelection,
   );
 
   // Hints after the solve don't count.
-  const recordHint = () => {
-    if (!completed) {
-      setUsedHints(true);
-      setIsDirty(true);
+  const checkCells = (
+    cells: ReturnType<typeof getScopeCells>,
+    inputGrid: Grid,
+  ) => {
+    if (completed) {
+      return;
     }
-  };
-
-  const toggleAutoCheck = () => {
-    if (!isAutoCheckEnabled) {
-      recordHint();
-    }
-    setIsAutoCheckEnabled(!isAutoCheckEnabled);
-  };
-
-  const handleCheck = (scope: CheckScope) => {
-    recordHint();
     const newCheckedGrid = checkedGrid.map((row) => [...row]);
-    for (const { row, col } of getScopeCells(crosswordData, selection, scope)) {
+    for (const { row, col } of cells) {
       newCheckedGrid[row][col] = inputGrid[row][col];
     }
     setCheckedGrid(newCheckedGrid);
+    setUsedHints(true);
+    setIsDirty(true);
   };
 
-  // Letters the player already had right aren't marked as revealed.
+  const handleCheck = (scope: CheckScope) =>
+    checkCells(getScopeCells(crosswordData, selection, scope), inputGrid);
+
   const handleReveal = (scope: RevealScope) => {
-    recordHint();
-    const cells = getScopeCells(crosswordData, selection, scope).filter(
-      ({ row, col }) => inputGrid[row][col] !== solutionGrid[row][col],
-    );
+    const cells = getScopeCells(crosswordData, selection, scope);
     const newInputGrid = inputGrid.map((row) => [...row]);
-    const newRevealedGrid = revealedGrid.map((row) => [...row]);
     for (const { row, col } of cells) {
       newInputGrid[row][col] = solutionGrid[row][col];
-      newRevealedGrid[row][col] = solutionGrid[row][col];
     }
     setInputGrid(newInputGrid);
-    setRevealedGrid(newRevealedGrid);
+    checkCells(cells, newInputGrid);
+  };
+
+  // Turning it on checks the letters so far, and handleInput the later ones.
+  const toggleAutoCheck = () => {
+    if (!isAutoCheckEnabled) {
+      handleCheck("puzzle");
+    }
+    setIsAutoCheckEnabled(!isAutoCheckEnabled);
   };
 
   const onShare = useCallback(async () => {
@@ -317,9 +339,7 @@ export default function App({
           selection={selection}
           setSelection={setSelection}
           references={references}
-          isAutoCheckEnabled={isAutoCheckEnabled}
           checkedGrid={checkedGrid}
-          revealedGrid={revealedGrid}
         />
         <ClueLists
           data={crosswordData}

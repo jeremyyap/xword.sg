@@ -4,7 +4,7 @@ import { getNextCell, getPreviousCell } from "./gridUtils";
 
 export default function useKeydownListener(
   handleInput: (input: string, cell: CellSelection) => void,
-  inputGrid: Array<Array<CellData>>,
+  handleBackspace: () => void,
   puzzleGrid: Array<Array<CellData>>,
   selection: CellSelection,
   setSelection: React.Dispatch<React.SetStateAction<CellSelection>>,
@@ -42,14 +42,7 @@ export default function useKeydownListener(
       }
 
       if (e.code === "Backspace") {
-        const currentCellValue = inputGrid[selection.row][selection.col];
-
-        if (currentCellValue === "") {
-          handleInput("", getPreviousCell(puzzleGrid, selection));
-          setSelection(getPreviousCell(puzzleGrid, selection));
-        } else {
-          handleInput("", selection);
-        }
+        handleBackspace();
       }
 
       if (/^[a-z0-9]$/i.test(e.key)) {
@@ -57,7 +50,7 @@ export default function useKeydownListener(
         setSelection((selection) => getNextCell(puzzleGrid, selection));
       }
     },
-    [handleInput, inputGrid, puzzleGrid, selection, setSelection],
+    [handleInput, handleBackspace, puzzleGrid, selection, setSelection],
   );
 
   useEffect(() => {

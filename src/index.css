@@ -394,14 +394,14 @@ a:focus-visible {
     stroke: var(--ink);
   }
 
-  /* A revealed letter: a red corner. */
-  .revealed-mark {
+  /* A letter confirmed by a check or reveal, and locked: a red corner. */
+  .confirmed-mark {
     fill: var(--red-text);
   }
-  .active-clue .revealed-mark {
+  .active-clue .confirmed-mark {
     fill: var(--yellow);
   }
-  .active-cell .revealed-mark {
+  .active-cell .confirmed-mark {
     fill: var(--ink);
   }
 

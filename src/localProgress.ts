@@ -5,8 +5,8 @@ export type Progress = {
   inputGrid: Grid;
   // Null in saves from before solves were timed.
   seconds: number | null;
-  // The letters the player had revealed, and "" elsewhere.
-  revealedGrid: Grid;
+  // The letters covered by a check or reveal, and "" elsewhere.
+  checkedGrid: Grid;
   // The player has used check, auto-check or reveal.
   usedHints: boolean;
 };
@@ -39,14 +39,14 @@ export const savedSeconds = (seconds: unknown): number | null =>
 export const emptyGrid = (height: number, width: number): Grid =>
   Array.from({ length: height }, () => new Array(width).fill(""));
 
-// The revealed letters of a save, from the browser or the server. Saves from
-// before letters could be revealed have none.
-export const savedReveals = (
-  revealedGrid: unknown,
+// The checked letters of a save, from the browser or the server. Saves from
+// before they were kept have none.
+export const savedChecks = (
+  checkedGrid: unknown,
   height: number,
   width: number,
 ): Grid =>
-  isGrid(revealedGrid, height, width) ? revealedGrid : emptyGrid(height, width);
+  isGrid(checkedGrid, height, width) ? checkedGrid : emptyGrid(height, width);
 
 // Saves from before this was tracked count as hinted: there's no telling.
 export const savedHints = (usedHints: unknown): boolean => usedHints !== false;
@@ -62,7 +62,7 @@ export function loadLocal(
       ? {
           inputGrid: saved.inputGrid,
           seconds: savedSeconds(saved.seconds),
-          revealedGrid: savedReveals(saved.revealedGrid, height, width),
+          checkedGrid: savedChecks(saved.checkedGrid, height, width),
           usedHints: savedHints(saved.usedHints),
         }
       : null;
