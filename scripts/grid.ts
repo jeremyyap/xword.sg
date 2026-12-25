@@ -18,9 +18,9 @@
 //   --past FILE   past answers, as saved by cli.mjs pull (default:
 //                 $XWORDSG_PAST, or ~/wordlists/past-clues.json if it exists;
 //                 "none" to skip). They are ranked lower, as in the
-//                 builder: 15 if
-//                 used in the last 90 days, 10 within a year, 5 before that,
-//                 plus 2 for each extra use, up to 20. Shown as e.g. "-16".
+//                 builder, if used in the last 90 days: 15 within 30 days,
+//                 10 after that, plus 2 for each extra use, up to 20. Shown
+//                 as e.g. "-12".
 //
 // A word list is one "WORD;score" per line, scores 0 to 100 (50 good, 40s
 // usable). Spread the Wordlist works as is:
@@ -200,7 +200,7 @@ function check(cells: Cell[][]) {
       const penalty = index.penalty(text);
       console.log(
         `${label(slot)} ${text}: ${score === undefined ? "NOT IN LIST" : `score ${score}`}` +
-          (penalty ? `, used before (-${penalty})` : "") +
+          (penalty ? `, used recently (-${penalty})` : "") +
           (score !== undefined && score < minScore ? " (below minimum)" : ""),
       );
     } else {
@@ -251,7 +251,7 @@ function list(cells: Cell[][]) {
   result.fills.slice(0, show).forEach((letters, i) => {
     const { average, repeats, words } = describeFill(letters, slots);
     console.log(
-      `\n#${i + 1} ${oneLine(letters)}  average ${average.toFixed(1)}, ${repeats} repeat${repeats === 1 ? "" : "s"}`,
+      `\n#${i + 1} ${oneLine(letters)}  average ${average.toFixed(1)}, ${repeats} recent repeat${repeats === 1 ? "" : "s"}`,
     );
     console.log(`  ${words}`);
   });
@@ -281,7 +281,7 @@ function fill(cells: Cell[][]) {
     seen.add(key);
     const { average, repeats, words } = describeFill(result.letters, slots);
     console.log(
-      `\n${key}  average ${average.toFixed(1)}, ${repeats} repeat${repeats === 1 ? "" : "s"}`,
+      `\n${key}  average ${average.toFixed(1)}, ${repeats} recent repeat${repeats === 1 ? "" : "s"}`,
     );
     console.log(`  ${words}`);
     // Steer the next try away from this fill's new words.
