@@ -11,6 +11,8 @@ type Props = {
   setSelection: (selection: CellSelection) => void;
   references: ClueReferences;
   isAutoCheckEnabled: boolean;
+  // The wrong letters found by past checks, marked until they are changed.
+  checkedGrid: Array<Array<string>>;
 };
 
 export default function CrosswordGrid({
@@ -20,6 +22,7 @@ export default function CrosswordGrid({
   setSelection,
   references,
   isAutoCheckEnabled,
+  checkedGrid,
 }: Props) {
   const {
     dimensions: { height, width },
@@ -96,13 +99,13 @@ export default function CrosswordGrid({
       <svg viewBox={`0 0 ${width} ${height}`} className="crossword-grid">
         {Array.from({ length: height }, (_, i) => i).flatMap((row) =>
           Array.from({ length: width }, (_, i) => i).map((col) => {
+            const input = inputGrid[row][col];
             return (
               <CrosswordCell
                 key={`${row} ${col}`}
                 row={row}
                 col={col}
-                answer={solutionGrid[row][col]}
-                input={inputGrid[row][col]}
+                input={input}
                 cellInfo={puzzleGrid[row][col]}
                 isActiveCell={activeRow === row && activeCol === col}
                 isActiveClue={
@@ -114,7 +117,11 @@ export default function CrosswordGrid({
                   references.across.has(mappedAcrossClues[row][col]!) ||
                   references.down.has(mappedDownClues[row][col]!)
                 }
-                isAutoCheckEnabled={isAutoCheckEnabled}
+                isWrong={
+                  input !== "" &&
+                  input !== solutionGrid[row][col] &&
+                  (isAutoCheckEnabled || input === checkedGrid[row][col])
+                }
                 onClick={handleClick}
               />
             );

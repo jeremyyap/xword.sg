@@ -5,29 +5,26 @@ import { getClueNumber } from "./gridUtils";
 type Props = {
   row: number;
   col: number;
-  answer: string;
   input: string;
   cellInfo: CellData;
   isActiveCell: boolean;
   isActiveClue: boolean;
   isReferenced: boolean;
-  isAutoCheckEnabled: boolean;
+  isWrong: boolean;
   onClick: (activeCell: { row: number; col: number }) => void;
 };
 
 export default function CrosswordCell({
   row,
   col,
-  answer,
   cellInfo,
   isActiveCell,
   isActiveClue,
   isReferenced,
   input,
-  isAutoCheckEnabled,
+  isWrong,
   onClick,
 }: Props) {
-  const isWrong = isAutoCheckEnabled && input !== "" && input !== answer;
   const clueNumber = getClueNumber(cellInfo);
   const isWall = cellInfo === "#";
   // Colours, including dark mode, are in index.css.
