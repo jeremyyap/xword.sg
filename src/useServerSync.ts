@@ -117,7 +117,7 @@ export default function useServerSync({
       if (serverGrid && serverCount > localCount) {
         replaceProgress({
           inputGrid: serverGrid,
-          seconds: savedSeconds(serverGrid, server?.seconds),
+          seconds: savedSeconds(server?.seconds),
         });
       } else if (localCount > serverCount) {
         unsynced.current = true;

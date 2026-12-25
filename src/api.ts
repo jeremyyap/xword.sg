@@ -1,7 +1,7 @@
 import { API_URL } from "./config";
 
 // seconds: the solve time so far. Missing in saves from before solves were
-// timed, and null for puzzles started back then.
+// timed, and null for puzzles finished back then.
 export type SavedState = { inputGrid: string[][]; seconds?: number | null };
 
 // The SHA-256 of a POST body, which CloudFront requires to sign requests to

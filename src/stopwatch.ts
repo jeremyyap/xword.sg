@@ -6,7 +6,7 @@ const MAX_GAP_MS = 5_000;
 // Counts the seconds spent on a puzzle. It lives outside React state so that
 // each tick redraws only the timer, not the whole board.
 //
-// The time is null for puzzles started before solves were timed: there's no
+// The time is null for puzzles finished before solves were timed: there's no
 // telling how long those took, so they stay untimed.
 export class Stopwatch {
   private ms: number | null;

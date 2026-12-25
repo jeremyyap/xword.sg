@@ -76,8 +76,13 @@ export default function App({
   const [inputGrid, setInputGrid] = useState(
     () => savedProgress?.inputGrid ?? getInitialState(height, width),
   );
+  // Puzzles left unfinished before solves were timed start from 0.
   const [stopwatch] = useState(
-    () => new Stopwatch(savedProgress ? savedProgress.seconds : 0),
+    () =>
+      new Stopwatch(
+        savedProgress?.seconds ??
+          (checkGrid(inputGrid, solutionGrid) ? null : 0),
+      ),
   );
   const [selection, setSelection] = useState(getInitialActiveState(puzzleGrid));
   const references = useMemo(
@@ -140,10 +145,9 @@ export default function App({
     ({ inputGrid, seconds }: Progress) => {
       // A finished solve keeps its time. Otherwise carry on from the longer
       // one, as this device may have been counting for a while.
-      const newSeconds =
-        seconds === null || checkGrid(inputGrid, solutionGrid)
-          ? seconds
-          : Math.max(seconds, stopwatch.getSeconds() ?? 0);
+      const newSeconds = checkGrid(inputGrid, solutionGrid)
+        ? seconds
+        : Math.max(seconds ?? 0, stopwatch.getSeconds() ?? 0);
       stopwatch.set(newSeconds);
       setInputGrid(inputGrid);
       saveLocal(title, { inputGrid, seconds: newSeconds });

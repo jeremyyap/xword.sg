@@ -1,7 +1,7 @@
 // Progress kept in the browser for every player, keyed by puzzle date.
 
 export type Grid = string[][];
-// seconds is null when the solve wasn't timed from the start.
+// seconds is null in saves from before solves were timed.
 export type Progress = { inputGrid: Grid; seconds: number | null };
 
 const storageKey = (date: string) => `xword:progress:${date}`;
@@ -24,12 +24,10 @@ export function isGrid(
 }
 
 // The solve time of a save, from the browser or the server.
-export function savedSeconds(grid: Grid, seconds: unknown): number | null {
-  if (typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0) {
-    return seconds;
-  }
-  return filledCount(grid) === 0 ? 0 : null;
-}
+export const savedSeconds = (seconds: unknown): number | null =>
+  typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0
+    ? seconds
+    : null;
 
 export function loadLocal(
   date: string,
@@ -41,7 +39,7 @@ export function loadLocal(
     return isGrid(saved?.inputGrid, height, width)
       ? {
           inputGrid: saved.inputGrid,
-          seconds: savedSeconds(saved.inputGrid, saved.seconds),
+          seconds: savedSeconds(saved.seconds),
         }
       : null;
   } catch {
