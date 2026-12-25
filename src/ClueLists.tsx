@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { CellSelection, CrosswordData } from "./CrosswordData";
+import type { ClueReferences } from "./clueReferences";
 import { getClueStart } from "./gridUtils";
 
 type Props = {
@@ -7,16 +8,19 @@ type Props = {
   inputGrid: Array<Array<string>>;
   selection: CellSelection;
   setSelection: (selection: CellSelection) => void;
+  references: ClueReferences;
 };
 
 // Every clue, Across and Down, beside the grid on wide screens. The
 // selected clue is highlighted, the one crossing the selected cell is
-// marked, and clues with every cell filled are muted.
+// marked, those the selected clue mentions are tinted, and clues with every
+// cell filled are muted.
 export default function ClueLists({
   data,
   inputGrid,
   selection,
   setSelection,
+  references,
 }: Props) {
   const { row, col, horizontal } = selection;
   const across = data.mappedAcrossClues[row]?.[col] ?? null;
@@ -50,6 +54,7 @@ export default function ClueLists({
       clues: data.acrossClues,
       active: horizontal ? across : null,
       crossing: horizontal ? null : across,
+      referenced: references.across,
       isFilled: filled.across,
     },
     {
@@ -60,6 +65,7 @@ export default function ClueLists({
       clues: data.downClues,
       active: horizontal ? null : down,
       crossing: horizontal ? down : null,
+      referenced: references.down,
       isFilled: filled.down,
     },
   ];
@@ -86,6 +92,7 @@ function ClueList({
   clues,
   active,
   crossing,
+  referenced,
   isFilled,
   onSelect,
 }: {
@@ -95,6 +102,7 @@ function ClueList({
   clues: { [key: number]: string };
   active: number | null;
   crossing: number | null;
+  referenced: Set<number>;
   isFilled: (n: number) => boolean;
   onSelect: (n: number) => void;
 }) {
@@ -122,6 +130,7 @@ function ClueList({
                 "clue-item",
                 n === active && "active",
                 n === crossing && "crossing",
+                referenced.has(n) && "referenced",
                 isFilled(n) && "filled",
               ]
                 .filter(Boolean)
