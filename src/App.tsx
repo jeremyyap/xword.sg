@@ -26,9 +26,7 @@ import useMediaQuery from "./useMediaQuery";
 import Modal from "./Modal";
 import Header from "./Header";
 import type { CheckScope, RevealScope } from "./CheckMenu";
-import DatePicker from "react-datepicker";
-
-import "react-datepicker/dist/react-datepicker.css";
+import Archive from "./Archive";
 import {
   emptyGrid,
   type Grid,
@@ -43,22 +41,13 @@ import useServerSync from "./useServerSync";
 
 type Props = {
   ipuzData: IpuzData;
-  puzzleDate?: Date;
   setPuzzleDate?: (date: Date) => void;
   // The builder's preview: play the draft without saving progress,
   // syncing or browsing the archives.
   preview?: { onExit: () => void };
 };
 
-const MIN_DATE = new Date(2025, 6, 7);
-const MAX_DATE = new Date();
-
-export default function App({
-  ipuzData,
-  puzzleDate,
-  setPuzzleDate,
-  preview,
-}: Props) {
+export default function App({ ipuzData, setPuzzleDate, preview }: Props) {
   const crosswordData = useCrosswordData(ipuzData);
   const {
     title,
@@ -115,6 +104,7 @@ export default function App({
         seconds: stopwatch.getSeconds(),
         checkedGrid,
         usedHints,
+        solved: completed,
       });
     }
   });
@@ -143,23 +133,36 @@ export default function App({
     };
   }, [completed, stopwatch]);
 
+  // A solved puzzle is saved again when opened, as saves from before the
+  // archive showed progress don't say that it's solved.
   useEffect(() => {
-    if (isDirty && !preview) {
+    if ((isDirty || completed) && !preview) {
       saveLocal(title, {
         inputGrid,
         seconds: stopwatch.getSeconds(),
         checkedGrid,
         usedHints,
+        solved: completed,
       });
     }
-  }, [title, inputGrid, checkedGrid, usedHints, isDirty, preview, stopwatch]);
+  }, [
+    title,
+    inputGrid,
+    checkedGrid,
+    usedHints,
+    completed,
+    isDirty,
+    preview,
+    stopwatch,
+  ]);
 
   // A newer copy from the server replaces the local one.
   const replaceProgress = useCallback(
     ({ inputGrid, seconds, checkedGrid, usedHints }: Progress) => {
       // A finished solve keeps its time. Otherwise carry on from the longer
       // one, as this device may have been counting for a while.
-      const newSeconds = checkGrid(inputGrid, solutionGrid)
+      const solved = checkGrid(inputGrid, solutionGrid);
+      const newSeconds = solved
         ? seconds
         : Math.max(seconds ?? 0, stopwatch.getSeconds() ?? 0);
       stopwatch.set(newSeconds);
@@ -171,6 +174,7 @@ export default function App({
         seconds: newSeconds,
         checkedGrid,
         usedHints,
+        solved,
       });
     },
     [title, solutionGrid, stopwatch],
@@ -409,23 +413,9 @@ export default function App({
           </p>
         </Modal>
       )}
-      {isDatepickerOpen && puzzleDate && setPuzzleDate && (
+      {isDatepickerOpen && setPuzzleDate && (
         <Modal onHide={() => setIsDatepickerOpen(false)}>
-          <h3>Archives</h3>
-          <DatePicker
-            selected={puzzleDate}
-            onChange={(date: Date | null) => date && setPuzzleDate(date)}
-            inline
-            minDate={MIN_DATE}
-            maxDate={MAX_DATE}
-          />
-          <button
-            type="button"
-            className="plain-button back-to-latest"
-            onClick={() => setPuzzleDate(new Date())}
-          >
-            Back to latest
-          </button>
+          <Archive currentDate={title} onSelect={setPuzzleDate} />
         </Modal>
       )}
       {isInfoOpen && (

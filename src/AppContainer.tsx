@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { IpuzData } from "./CrosswordData";
 import App from "./App";
 import { format } from "date-fns";
@@ -9,11 +9,6 @@ export default function AppContainer() {
 
   const [ipuzData, setIpuzData] = useState<IpuzData | null>(null);
   const [puzzleTitle, setPuzzleTitle] = useState<string>(titleParam);
-
-  const puzzleDate = useMemo(() => {
-    const date = new Date(titleParam);
-    return isNaN(date.getTime()) ? new Date() : date;
-  }, [titleParam]);
 
   const setPuzzleDate = useCallback((newDate: Date) => {
     const dateString = format(newDate, "yyyy-MM-dd");
@@ -48,7 +43,6 @@ export default function AppContainer() {
     return (
       <App
         key={ipuzData.title}
-        puzzleDate={puzzleDate}
         setPuzzleDate={setPuzzleDate}
         ipuzData={ipuzData}
       />

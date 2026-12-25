@@ -486,8 +486,8 @@
   font-size: 14px;
 }
 
-/* In the schedule, blue only ever means queued: the player's "selected"
-   blue becomes a focus outline, and today is bold rather than framed. */
+/* In the schedule, blue only ever means queued: the date picker's blue for
+   the focused day becomes an outline, and today is bold rather than framed. */
 .builder-schedule .react-datepicker {
   .react-datepicker__day--keyboard-selected:not(.day-queued) {
     background: transparent !important;
