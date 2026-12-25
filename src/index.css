@@ -15,6 +15,8 @@
   --on-red: #ffffff;
   --on-blue: #ffffff;
   --on-yellow: #111111;
+  /* Puzzles started but not solved, in the archive. */
+  --pale-blue: #c3d0e6;
   /* Answers that the selected clue mentions. */
   --reference: #fbe8a0;
   /* The lines between blocks and cells. */
@@ -49,6 +51,7 @@
     --red: #b03a31;
     --yellow: #c9a33a;
     --blue: #2e5492;
+    --pale-blue: #2b3a55;
     --reference: #5c4a1c;
     --red-text: #e8776c;
     --on-yellow: #111111;
@@ -741,32 +744,93 @@ a:focus-visible {
   }
   .react-datepicker__current-month,
   .react-datepicker__day-name {
-    color: var(--on-yellow);
     font-weight: 700;
+  }
+  .react-datepicker__current-month {
+    color: var(--on-yellow);
+  }
+  .react-datepicker__day-name {
+    color: inherit;
   }
   .react-datepicker__navigation-icon::before {
     border-color: var(--on-yellow);
   }
   .react-datepicker__day {
     border-radius: 0 !important;
+    background: none;
     color: inherit;
 
-    &:hover {
+    &.started {
+      background: var(--pale-blue);
+    }
+    &.solved {
+      background: var(--blue);
+      color: var(--on-blue);
+    }
+    &:hover:not(.react-datepicker__day--disabled) {
       background: var(--yellow);
       color: var(--on-yellow);
     }
-  }
-  .react-datepicker__day--selected,
-  .react-datepicker__day--keyboard-selected {
-    background: var(--blue) !important;
-    color: var(--on-blue) !important;
+    &:focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 2px;
+    }
   }
   .react-datepicker__day--today {
     box-shadow: inset 0 0 0 2px var(--red);
   }
+  /* The puzzle on screen: yellow, framed in the colour of its progress. */
+  .react-datepicker__day--selected {
+    background: var(--yellow) !important;
+    color: var(--on-yellow) !important;
+    font-weight: 700;
+
+    &.started {
+      --frame: var(--pale-blue);
+    }
+    &.solved {
+      --frame: var(--blue);
+    }
+    &.started,
+    &.solved {
+      box-shadow: inset 0 0 0 4px var(--frame);
+    }
+    &.react-datepicker__day--today:is(.started, .solved) {
+      box-shadow:
+        inset 0 0 0 2px var(--red),
+        inset 0 0 0 5px var(--frame);
+    }
+  }
   .react-datepicker__day--disabled {
     color: var(--muted) !important;
     opacity: 0.5;
+  }
+}
+
+/* The month's progress, which is also the key to the colours above it. */
+.modal .archive-counts {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin: 14px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+
+  .solved,
+  .started {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    &::before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      background: var(--blue);
+    }
+  }
+  .started::before {
+    background: var(--pale-blue);
   }
 }
 

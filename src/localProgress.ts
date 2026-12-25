@@ -10,6 +10,9 @@ export type Progress = {
   // The player has used check, auto-check or reveal.
   usedHints: boolean;
 };
+// In the browser, a save also says whether the puzzle is solved, so that the
+// archive can show it without loading the answers.
+type LocalSave = Progress & { solved: boolean };
 
 const storageKey = (date: string) => `xword:progress:${date}`;
 
@@ -71,7 +74,7 @@ export function loadLocal(
   }
 }
 
-export function saveLocal(date: string, progress: Progress): void {
+export function saveLocal(date: string, progress: LocalSave): void {
   try {
     localStorage.setItem(
       storageKey(date),
@@ -84,7 +87,7 @@ export function saveLocal(date: string, progress: Progress): void {
 
 // Update the time without a change to the grid. If the saved grid isn't this
 // one, another tab has moved on, and its progress is left alone.
-export function saveLocalTime(date: string, progress: Progress): void {
+export function saveLocalTime(date: string, progress: LocalSave): void {
   const { inputGrid } = progress;
   const saved = loadLocal(date, inputGrid.length, inputGrid[0].length);
   const isSameGrid =
@@ -101,3 +104,18 @@ export const filledCount = (grid: Grid): number =>
     (count, row) => count + row.filter((cell) => cell !== "").length,
     0,
   );
+
+export type PuzzleStatus = "solved" | "started";
+
+// The player's progress on a puzzle, or null if it has no letters yet.
+export function getPuzzleStatus(date: string): PuzzleStatus | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey(date)) ?? "null");
+    if (saved?.solved === true) {
+      return "solved";
+    }
+    return filledCount(saved?.inputGrid ?? []) > 0 ? "started" : null;
+  } catch {
+    return null;
+  }
+}
