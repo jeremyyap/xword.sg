@@ -21,11 +21,12 @@ export const scoreLabel = (score: number | undefined) =>
           ? `${score} · fine`
           : `${score} · not suggested`;
 
-// Fill ranks answers used in past puzzles lower, so grids favour fresh
-// words: more for recent use, a little more for each earlier use. Only the
-// ranking changes; the list's own scores stay as they are.
+// Fill ranks answers used in the last 3 months lower, so grids favour fresh
+// words: more for use in the last month, a little more for each earlier use.
+// After 3 months a word is fresh again. Only the ranking changes; the list's
+// own scores stay as they are.
+const MONTH_DAYS = 30;
 const RECENT_DAYS = 90;
-const YEAR_DAYS = 365;
 const MAX_REPEAT_PENALTY = 20;
 
 export type PastUse = { date: string };
@@ -34,7 +35,8 @@ export function repeatPenalty(uses: PastUse[], today: string): number {
   if (uses.length === 0) return 0;
   const latest = uses.reduce((a, b) => (a.date > b.date ? a : b)).date;
   const days = (Date.parse(today) - Date.parse(latest)) / 86_400_000;
-  const recency = days <= RECENT_DAYS ? 15 : days <= YEAR_DAYS ? 10 : 5;
+  if (days > RECENT_DAYS) return 0;
+  const recency = days <= MONTH_DAYS ? 15 : 10;
   return Math.min(MAX_REPEAT_PENALTY, recency + 2 * (uses.length - 1));
 }
 

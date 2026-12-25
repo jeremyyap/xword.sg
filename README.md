@@ -115,8 +115,8 @@ anyone else.
   - suggestions for the selected answer from your word list: 30 at a
     time, best first and shuffled within each score, with dead ends (words
     that leave no way to fill the rest of the grid) struck out;
-  - answers used in past puzzles ranked lower in suggestions, autofill and
-    browsing, more if used recently or often _(editors)_;
+  - answers used in the last 3 months ranked lower in suggestions, autofill
+    and browsing, more if used in the last month or often _(editors)_;
   - autofill for the empty squares, keeping your letters, or browse fills
     one at a time, previewed in the grid, and use the one you like. When
     few squares are left it lists every possible fill, best first;

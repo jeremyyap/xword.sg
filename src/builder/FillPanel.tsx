@@ -301,8 +301,8 @@ export default function FillPanel({
                       (a) => a.repeat,
                     ).length;
                     return repeats === 0
-                      ? " · no repeats"
-                      : ` · ${repeats} used before`;
+                      ? " · no recent repeats"
+                      : ` · ${repeats} used recently`;
                   })()}
               </>
             ) : browse.finding ? (
