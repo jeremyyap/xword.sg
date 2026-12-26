@@ -10,6 +10,6 @@
     "@aws-sdk/client-cloudfront": "^3.1190.0",
     "@aws-sdk/client-s3": "^3.1190.0",
     "@aws-sdk/s3-request-presigner": "^3.1191.0",
-    "jose": "^6.3.1"
+    "@jeremyyap/shared": "git+https://github.com/jeremyyap/jeremyyap.github.io.git#shared-v1.0.0"
   }
 }

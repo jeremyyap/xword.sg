@@ -1,11 +1,11 @@
 // The builder API (lambda_builder/app.mjs), at /api/builder/*.
 import { useAuth0 } from "@auth0/auth0-react";
+import { createRequest } from "@jeremyyap/shared/web/request";
 import { useMemo } from "react";
-import { createRequest } from "../apiRequest";
 import { API_URL } from "../config";
 import type { IpuzData } from "../CrosswordData";
 
-export { ApiError } from "../apiRequest";
+export { ApiError } from "@jeremyyap/shared/web/request";
 
 export type PuzzleStatus = "published" | "queued";
 export type ScheduledPuzzle = { date: string; status: PuzzleStatus };

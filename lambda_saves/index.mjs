@@ -7,7 +7,7 @@
 // The Auth0 access token comes in X-Auth-Token, not Authorization: CloudFront
 // uses Authorization to sign the request to the function URL.
 
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createVerifier, tokenFrom } from "@jeremyyap/shared/lambda/auth";
 import {
   DynamoDBClient,
   GetItemCommand,
@@ -17,9 +17,11 @@ import {
 const { TABLE_NAME, AUDIENCE, TOKEN_ISSUER, JWKS_URI } = process.env;
 const MAX_STATE_BYTES = 16 * 1024;
 
-const jwks = createRemoteJWKSet(new URL(JWKS_URI));
-// Comma-separated: one tenant, reached through more than one domain.
-const issuers = TOKEN_ISSUER.split(",");
+const verify = createVerifier({
+  issuer: TOKEN_ISSUER,
+  audience: AUDIENCE,
+  jwksUri: JWKS_URI,
+});
 const db = new DynamoDBClient({});
 
 const json = (statusCode, body) => ({
@@ -27,22 +29,6 @@ const json = (statusCode, body) => ({
   headers: { "content-type": "application/json", "cache-control": "no-store" },
   body: JSON.stringify(body),
 });
-
-async function userIdFrom(headers) {
-  const token = headers["x-auth-token"];
-  if (!token) return null;
-  try {
-    const { payload } = await jwtVerify(token, jwks, {
-      issuer: issuers,
-      audience: AUDIENCE,
-      algorithms: ["RS256"],
-    });
-    return typeof payload.sub === "string" ? payload.sub : null;
-  } catch (err) {
-    console.log("token rejected:", err.code ?? err.message);
-    return null;
-  }
-}
 
 function readBody(event) {
   const raw = event.isBase64Encoded
@@ -67,7 +53,7 @@ export const handler = async (event) => {
     return json(405, { error: "method not allowed" });
   }
 
-  const userId = await userIdFrom(event.headers ?? {});
+  const userId = await verify(tokenFrom(event));
   if (!userId) return json(401, { error: "unauthorized" });
 
   const key = { userId: { S: userId }, date: { S: date } };
