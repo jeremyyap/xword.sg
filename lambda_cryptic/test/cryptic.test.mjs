@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createHandler } from "../app.mjs";
+import { clueWords, enumeration, validateClue } from "../clue.mjs";
+import { createPublisher } from "../publish.mjs";
+import { firstOpenDate, key } from "../schedule.mjs";
+
+const clue = (date, extra = {}) => ({
+  date,
+  clue: "Terribly ruin ad for spiky fruit",
+  answer: "DURIAN",
+  definition: [4, 5],
+  indicators: [0],
+  indicatorNote: "",
+  explanation: "Anagram (terribly) of RUIN AD",
+  ...extra,
+});
+const files = (...dates) =>
+  Object.fromEntries(dates.map((d) => [key(d), JSON.stringify(clue(d))]));
+
+function setup({ site = {}, queue = {}, now = "2027-01-10T05:00:00Z" } = {}) {
+  const buckets = { site: { ...site }, queue: { ...queue } };
+  const store = {
+    list: async (b) => Object.keys(buckets[b]),
+    get: async (b, k) => buckets[b][k] ?? null,
+    put: async (b, k, body) => {
+      assert.equal(typeof body, "string");
+      buckets[b][k] = body;
+    },
+    remove: async (b, k) => {
+      delete buckets[b][k];
+    },
+  };
+  const clock = () => new Date(now);
+  const handler = createHandler({
+    store,
+    verify: async (token) => (token === "bad" ? null : token),
+    admins: ["editor"],
+    now: clock,
+  });
+  const announced = [];
+  const publish = createPublisher({
+    store,
+    announce: async (date) => announced.push(date),
+    now: clock,
+  });
+  const call = async (method, path, body, token = "editor") => {
+    const response = await handler({
+      rawPath: `/api/editor${path}`,
+      requestContext: { http: { method } },
+      headers: token ? { "x-auth-token": token } : {},
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.statusCode, body: JSON.parse(response.body) };
+  };
+  return { buckets, call, publish, announced };
+}
+
+test("days open at 10am in Singapore", () => {
+  assert.equal(firstOpenDate(new Date("2027-01-10T01:59:59Z")), "2027-01-10");
+  assert.equal(firstOpenDate(new Date("2027-01-10T02:00:00Z")), "2027-01-11");
+});
+
+test("enumeration follows the answer's words", () => {
+  assert.equal(enumeration("DURIAN"), "6");
+  assert.equal(enumeration("ICE KACANG"), "3,6");
+  assert.equal(enumeration("T-SHIRT"), "1-5");
+});
+
+test("clue checks", () => {
+  const problems = (extra) =>
+    validateClue(clue("2027-01-11", extra), "2027-01-11");
+  assert.equal(clueWords(clue("").clue).length, 6);
+  assert.deepEqual(problems({}), []);
+  assert.deepEqual(problems({ indicators: [] }), []);
+  assert.deepEqual(problems({ answer: "ICE KACANG" }), []);
+  assert.equal(problems({ date: "2027-01-12" }).length, 1);
+  assert.equal(problems({ answer: "Durian" }).length, 1);
+  assert.equal(problems({ answer: "DURIAN " }).length, 1);
+  assert.equal(problems({ answer: "A".repeat(16) }).length, 1);
+  assert.equal(problems({ definition: [] }).length, 1);
+  assert.equal(problems({ definition: [6] }).length, 1);
+  assert.equal(problems({ definition: [5, 4] }).length, 1);
+  assert.equal(problems({ explanation: " " }).length, 1);
+  assert.equal(validateClue(null, "2027-01-11").length, 1);
+});
+
+test("only editors get in", async () => {
+  const { call } = setup();
+  assert.equal((await call("GET", "/clues", undefined, null)).status, 401);
+  assert.equal((await call("GET", "/clues", undefined, "bad")).status, 401);
+  assert.equal((await call("GET", "/clues", undefined, "other")).status, 403);
+  assert.deepEqual((await call("GET", "/me", undefined, "other")).body, {
+    sub: "other",
+    admin: false,
+  });
+});
+
+test("lists published and queued clues by date", async () => {
+  const { call } = setup({
+    site: files("2027-01-09"),
+    queue: files("2027-01-12", "2027-01-09"),
+  });
+  const { body } = await call("GET", "/clues");
+  assert.deepEqual(
+    body.clues.map((c) => [c.clue.date, c.status]),
+    [
+      ["2027-01-09", "published"],
+      ["2027-01-12", "queued"],
+    ],
+  );
+  assert.equal(body.firstOpenDate, "2027-01-11");
+});
+
+test("queues a clue for an open day only", async () => {
+  const { call, buckets } = setup();
+  const put = (date) => call("PUT", `/clues/${date}`, clue(date));
+  assert.deepEqual((await put("2027-01-11")).body, { status: "queued" });
+  assert.ok(buckets.queue[key("2027-01-11")]);
+  assert.deepEqual(buckets.site, {});
+  assert.equal((await put("2027-01-10")).status, 400);
+  assert.equal((await put("2027-02-30")).status, 404);
+  assert.equal(
+    (await call("PUT", "/clues/2027-01-12", clue("2027-01-13"))).status,
+    422,
+  );
+  assert.equal((await call("PUT", "/clues/2027-01-12")).status, 400);
+});
+
+test("saving a published clue updates every live copy", async () => {
+  const { call, buckets } = setup({
+    site: { ...files("2027-01-08", "2027-01-09"), [key("latest")]: "old" },
+  });
+  const edited = (date) => clue(date, { explanation: "Better" });
+  await call("PUT", "/clues/2027-01-08", edited("2027-01-08"));
+  assert.match(buckets.site[key("2027-01-08")], /Better/);
+  assert.equal(buckets.site[key("latest")], "old");
+  await call("PUT", "/clues/2027-01-09", edited("2027-01-09"));
+  assert.match(buckets.site[key("latest")], /Better/);
+  assert.match(buckets.queue[key("2027-01-09")], /Better/);
+});
+
+test("moves and removes queued clues, not published ones", async () => {
+  const { call, buckets } = setup({
+    site: files("2027-01-09"),
+    queue: files("2027-01-09", "2027-01-11", "2027-01-12"),
+  });
+  const move = (from, to) => call("POST", `/clues/${from}/move`, { to });
+  assert.equal((await move("2027-01-11", "2027-01-12")).status, 409);
+  assert.equal((await move("2027-01-11", "2027-01-10")).status, 400);
+  assert.equal((await move("2027-01-09", "2027-01-20")).status, 409);
+  assert.equal((await move("2027-01-15", "2027-01-20")).status, 404);
+  assert.equal((await move("2027-01-11", "2027-01-20")).status, 200);
+  assert.equal(JSON.parse(buckets.queue[key("2027-01-20")]).date, "2027-01-20");
+  assert.equal(buckets.queue[key("2027-01-11")], undefined);
+  assert.equal((await call("DELETE", "/clues/2027-01-09")).status, 409);
+  assert.equal((await call("DELETE", "/clues/2027-01-12")).status, 200);
+  assert.equal((await call("DELETE", "/clues/2027-01-12")).status, 404);
+});
+
+test("publishes what's due, once, and nothing early", async () => {
+  const { publish, buckets, announced } = setup({
+    site: files("2027-01-07"),
+    queue: files("2027-01-07", "2027-01-09", "2027-01-10", "2027-01-11"),
+    now: "2027-01-10T02:00:05Z",
+  });
+  assert.deepEqual(await publish(), ["2027-01-09", "2027-01-10"]);
+  assert.equal(JSON.parse(buckets.site[key("latest")]).date, "2027-01-10");
+  assert.deepEqual(JSON.parse(buckets.site[key("index")]).dates, [
+    "2027-01-07",
+    "2027-01-09",
+    "2027-01-10",
+  ]);
+  assert.equal(buckets.site[key("2027-01-11")], undefined);
+  assert.deepEqual(await publish(), []);
+  assert.deepEqual(announced, ["2027-01-10"]);
+});
+
+test("an empty day keeps the last clue up", async () => {
+  const { publish, buckets, announced } = setup({ site: files("2027-01-07") });
+  await publish();
+  assert.equal(JSON.parse(buckets.site[key("latest")]).date, "2027-01-07");
+  assert.deepEqual(announced, []);
+});
+
+test("does nothing before the first clue", async () => {
+  const { publish, buckets } = setup({ queue: files("2027-02-01") });
+  assert.deepEqual(await publish(), []);
+  assert.deepEqual(buckets.site, {});
+});
