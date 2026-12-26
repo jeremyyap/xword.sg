@@ -4,6 +4,8 @@ import type { CellData, IpuzData } from "../CrosswordData";
 
 export const MIN_SIZE = 3;
 export const MAX_SIZE = 15;
+// The API's limit too (lambda_builder/validate.mjs).
+export const MAX_EXPLANATION_LENGTH = 300;
 export const DEFAULT_AUTHOR = "Jeremy Yap";
 
 export type Cell = {
@@ -26,6 +28,9 @@ export type Draft = {
   // Clue text by slot key (see slotKey), so a clue stays with its answer
   // when blocks elsewhere renumber the grid.
   clues: Record<string, string>;
+  // The "Did you know?" line shown after the solve. Drafts from before it was
+  // added don't have one.
+  explanation?: string;
   // Blocks are mirrored through the centre (180° rotation).
   symmetric: boolean;
   updatedAt: number;
@@ -223,6 +228,7 @@ export function toIpuz(draft: Draft): IpuzData {
       slot.number,
       (draft.clues[slot.key] ?? "").trim(),
     ]);
+  const explanation = draft.explanation?.trim();
   return {
     version: "http://ipuz.org/v2",
     kind: ["http://ipuz.org/crossword#1"],
@@ -235,6 +241,7 @@ export function toIpuz(draft: Draft): IpuzData {
     puzzle,
     solution,
     clues: { Across: clues(across), Down: clues(down) },
+    ...(explanation && { explanation }),
   };
 }
 
@@ -283,6 +290,7 @@ export function fromIpuz(ipuz: unknown): Draft {
     ...newDraft(width!, height!),
     title: typeof data.title === "string" ? data.title : "",
     author: typeof data.author === "string" ? data.author : DEFAULT_AUTHOR,
+    explanation: typeof data.explanation === "string" ? data.explanation : "",
     cells,
     // Imported grids may not be symmetric; don't mirror edits unasked.
     symmetric: isSymmetric(cells),
@@ -512,6 +520,14 @@ export function describeChanges(
   }
   if (before.author !== after.author) {
     changes.push(`The author changes to ${after.author || "nobody"}.`);
+  }
+  if (before.explanation !== after.explanation) {
+    const change = !before.explanation
+      ? "added"
+      : !after.explanation
+        ? "removed"
+        : "edited";
+    changes.push(`The "Did you know?" line is ${change}.`);
   }
   if (changes.length === 0) {
     changes.push("Nothing has changed.");

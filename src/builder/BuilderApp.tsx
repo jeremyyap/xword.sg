@@ -951,6 +951,9 @@ export default function BuilderApp({
                   clues: { ...d.clues, [key]: text },
                 }))
               }
+              onExplanationChange={(explanation) =>
+                editInPlace((d) => ({ ...d, explanation }))
+              }
             />
           ) : (
             <FillPanel

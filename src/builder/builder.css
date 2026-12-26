@@ -214,6 +214,7 @@
   }
 
   @media (min-width: 1100px) {
+    grid-template-rows: minmax(0, 1fr) auto;
     min-height: 0;
   }
 
@@ -267,6 +268,29 @@
   color: var(--text);
   font: inherit;
   font-size: 15px;
+}
+
+.explanation-edit {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: 4px;
+  padding: 8px 12px 10px;
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 600;
+
+  textarea {
+    padding: 5px 8px;
+    border: 2px solid var(--rule);
+    border-radius: 0;
+    background: var(--paper);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 400;
+    resize: none;
+  }
 }
 
 .builder-issues {
