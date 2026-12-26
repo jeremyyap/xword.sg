@@ -1,0 +1,13 @@
+{
+  "name": "cryptic-api",
+  "private": true,
+  "type": "module",
+  "description": "Cryptic SG's editor API at /api/editor/*, and its daily publisher.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1190.0",
+    "jose": "^6.3.1"
+  }
+}

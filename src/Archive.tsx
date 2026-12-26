@@ -71,7 +71,7 @@ export default function Archive({ currentDate, onSelect }: Props) {
         </>
       ) : (
         <p className="archive-counts">
-          The first puzzle comes out on 1 January at 10am
+          The first puzzle comes out on 1 January at 8am
         </p>
       )}
     </>

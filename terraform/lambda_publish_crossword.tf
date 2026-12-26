@@ -86,14 +86,15 @@ resource "aws_iam_role_policy_attachment" "publisher_s3_bucket_access" {
   policy_arn = aws_iam_policy.publisher_s3_bucket_access.arn
 }
 
-resource "aws_cloudwatch_event_rule" "every_10AM" {
-  name                = "every-10-am"
-  description         = "Fires every day at 10 AM"
-  schedule_expression = "cron(0 2 * * ? *)"
+# 8am in Singapore is midnight UTC. Cryptic SG's publisher runs on it too.
+resource "aws_cloudwatch_event_rule" "publish_daily" {
+  name                = "publish-daily"
+  description         = "Fires every day at 8 AM in Singapore"
+  schedule_expression = "cron(0 0 * * ? *)"
 }
 
-resource "aws_cloudwatch_event_target" "every_10AM" {
-  rule = aws_cloudwatch_event_rule.every_10AM.name
+resource "aws_cloudwatch_event_target" "publish_daily" {
+  rule = aws_cloudwatch_event_rule.publish_daily.name
   arn  = aws_lambda_function.publish_crossword.arn
 }
 
@@ -102,7 +103,7 @@ resource "aws_lambda_permission" "allow_cloudwatch_to_publish" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.publish_crossword.function_name
   principal     = "events.amazonaws.com"
-  source_arn    = aws_cloudwatch_event_rule.every_10AM.arn
+  source_arn    = aws_cloudwatch_event_rule.publish_daily.arn
 }
 
 resource "aws_cloudwatch_log_group" "publish_crossword" {

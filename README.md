@@ -2,7 +2,7 @@
 
 Daily crosswords with a local twist, at https://xword.jeremyy.dev.
 
-A React app that shows one puzzle per day, published at 10am Singapore
+A React app that shows one puzzle per day, published at 8am Singapore
 time, and times the solve. Progress is kept in the browser and, for
 logged-in players, synced to the server every 30 seconds so it follows
 them across devices.
@@ -39,7 +39,7 @@ Everything is in `terraform/`, on AWS in ap-southeast-1:
   `/api/*` to the saves Lambda.
 - **Saves Lambda** (`lambda_saves/`) checks the Auth0 token and reads or
   writes the player's progress in **DynamoDB**.
-- **Publish Lambda** (`lambda_publish_crossword/`) runs daily at 10am SGT.
+- **Publish Lambda** (`lambda_publish_crossword/`) runs daily at 8am SGT.
   It copies that day's puzzle from the queue bucket into the site,
   refreshes `latest.json` and posts to Telegram.
 - **Auth0** handles login; its application settings are in
@@ -183,4 +183,37 @@ builds leave that out.
 ## Publishing puzzles
 
 Upload each puzzle, in [ipuz](https://www.ipuz.org) format, to the queue
-bucket as `crosswords/YYYY-MM-DD.json`. It goes live at 10am on that date.
+bucket as `crosswords/YYYY-MM-DD.json`. It goes live at 8am on that date.
+
+## Cryptic SG
+
+A cryptic clue a day, at https://cryptic.jeremyy.dev, with three hints: the
+definition, the indicators, and one letter that the player picks. In a double
+or triple definition, the indicators hint marks the other definitions. Progress is
+kept in the browser. The pages are in `cryptic/`, the code in `src/cryptic/`
+and the hosting in `terraform/cryptic.tf`.
+
+```bash
+npm run dev:cryptic
+```
+
+Clues are read from `public-cryptic/cryptics/`, which is not in git: add
+`YYYY-MM-DD.json`, `latest.json` and `index.json` files there to play locally.
+`lambda_cryptic/clue.d.mts` describes a clue, and `index.json` is
+`{ "dates": ["YYYY-MM-DD"] }`.
+
+**Queueing clues:** `/editor/` writes, previews and schedules them, for the
+accounts in `BUILDER_ADMINS`. Its API is in `lambda_cryptic/`. Clues wait in
+the queue bucket as `cryptics/YYYY-MM-DD.json`, where removed and overwritten
+ones are kept for 30 days.
+
+**Publishing:** a second function in `lambda_cryptic/` runs at 8am Singapore
+time. It publishes every queued clue that's due, so it catches up on a day it
+missed. On a day with no clue, the last one stays up. It posts to Telegram only
+if the secret `CRYPTIC_TELEGRAM_CHAT_ID` is set
+(`TF_VAR_CRYPTIC_TELEGRAM_CHAT_ID` in `.env`).
+
+**Setting up the domain** takes two deploys: see the top of
+`terraform/cryptic.tf`.
+
+`npm test --prefix lambda_cryptic` tests the API and the publisher.
