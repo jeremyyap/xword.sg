@@ -2,7 +2,7 @@ import { IconCalendarEvent, IconQuestionMark } from "@tabler/icons-react";
 import { format, parseISO } from "date-fns";
 import { useEffect, useState } from "react";
 import type { Clue } from "../../lambda_cryptic/clue.mjs";
-import { tilePath } from "../../lambda_cryptic/tiles.mjs";
+import { labelColour, tilePath } from "../../lambda_cryptic/tiles.mjs";
 import Modal from "../Modal";
 import Archive from "./Archive";
 import Game from "./Game";
@@ -54,16 +54,16 @@ export default function Player() {
   };
 
   const clue = typeof state === "object" ? state.clue : null;
+  // Until the clue arrives, today's tiles: a new day starts at 8am in
+  // Singapore, which is midnight UTC.
+  const tileDate = clue?.date ?? new Date().toISOString().slice(0, 10);
 
   return (
     <>
       <header
         className="header"
-        style={
-          clue
-            ? { backgroundImage: `url("/${tilePath(clue.date)}")` }
-            : undefined
-        }
+        data-label={labelColour(tileDate)}
+        style={{ backgroundImage: `url("/${tilePath(tileDate)}")` }}
       >
         <button
           type="button"

@@ -1,6 +1,6 @@
 // The floor tiles, in public-cryptic/tiles/, one for each day of the week,
-// from Sunday. Shared by the player and the share pictures, whose label is in
-// a colour that stands out from the tile's main one.
+// from Sunday. Shared by the player and the share pictures. The label is the
+// colour of the "Cryptic SG" sign, which stands out from the tile's main one.
 const TILES = [
   { name: "blossom", label: "yellow" },
   { name: "star", label: "red" },
