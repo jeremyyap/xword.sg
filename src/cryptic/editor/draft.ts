@@ -16,6 +16,7 @@ export const newDraft = (date: string): Draft => ({
     clue: "",
     answer: "",
     definition: [],
+    secondDefinition: [],
     indicators: [],
     indicatorNote: "",
     explanation: "",
@@ -77,6 +78,7 @@ export function withText(clue: Clue, text: string): Clue {
     ...clue,
     clue: text,
     definition: remap(clue.definition),
+    secondDefinition: remap(clue.secondDefinition),
     indicators: remap(clue.indicators),
   };
 }

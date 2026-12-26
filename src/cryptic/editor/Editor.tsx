@@ -190,6 +190,13 @@ export default function Editor({ api }: Props) {
           onChange={(definition) => edit({ definition })}
         />
         <WordMarks
+          label="Second definition (only for double definitions)"
+          words={words}
+          marks={clue.secondDefinition}
+          colour="yellow"
+          onChange={(secondDefinition) => edit({ secondDefinition })}
+        />
+        <WordMarks
           label="Indicators hint (none is fine)"
           words={words}
           marks={clue.indicators}

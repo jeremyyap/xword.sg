@@ -16,6 +16,10 @@ export default function Help() {
         </li>
       </ul>
       <p>
+        A few clues are double definitions instead: two meanings of the same
+        word, side by side.
+      </p>
+      <p>
         The number in brackets is the length of the answer. Ignore what the
         sentence seems to say, and look for where it splits in two.
       </p>
@@ -26,7 +30,8 @@ export default function Help() {
         </li>
         <li>
           <strong>Indicators</strong> marks the words that tell you what to do,
-          such as &ldquo;mixed&rdquo; for an anagram.
+          such as &ldquo;mixed&rdquo; for an anagram. In a double definition, it
+          marks the second one.
         </li>
         <li>
           <strong>One letter</strong> reveals a letter that you pick.

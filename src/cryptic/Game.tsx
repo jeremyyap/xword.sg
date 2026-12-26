@@ -188,9 +188,11 @@ export default function Game({ clue, preview = false }: Props) {
 
   const indicatorNote =
     clue.indicatorNote ||
-    (clue.indicators.length === 0
-      ? "This clue has no indicator words."
-      : "The dotted words tell you what to do with the others.");
+    (clue.secondDefinition.length > 0
+      ? "No indicators here. It's a double definition, and the second one is marked."
+      : clue.indicators.length === 0
+        ? "This clue has no indicator words."
+        : "The dotted words tell you what to do with the others.");
 
   return (
     <>

@@ -188,7 +188,8 @@ bucket as `crosswords/YYYY-MM-DD.json`. It goes live at 8am on that date.
 ## Cryptic SG
 
 A cryptic clue a day, at https://cryptic.jeremyy.dev, with three hints: the
-definition, the indicators, and one letter that the player picks. Progress is
+definition, the indicators, and one letter that the player picks. In a double
+definition, the indicators hint marks the second definition. Progress is
 kept in the browser. The pages are in `cryptic/`, the code in `src/cryptic/`
 and the hosting in `terraform/cryptic.tf`.
 

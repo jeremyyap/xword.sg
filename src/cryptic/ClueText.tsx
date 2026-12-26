@@ -12,15 +12,22 @@ type Props = {
 };
 
 // The clue, with the words that a hint has revealed marked. Neighbouring
-// words with the same marks share one highlight.
+// words with the same marks share one highlight, but two definitions side by
+// side get one each.
 export default function ClueText({
   clue,
   showDefinition,
   showIndicators,
 }: Props) {
-  const runs: { text: string; definition: boolean; indicator: boolean }[] = [];
+  const runs: { text: string; definition: 0 | 1 | 2; indicator: boolean }[] =
+    [];
   clueWords(clue.clue).forEach((word, i) => {
-    const definition = showDefinition && clue.definition.includes(i);
+    const definition =
+      showDefinition && clue.definition.includes(i)
+        ? 1
+        : showIndicators && clue.secondDefinition.includes(i)
+          ? 2
+          : 0;
     const indicator = showIndicators && clue.indicators.includes(i);
     const last = runs.at(-1);
     if (last?.definition === definition && last.indicator === indicator) {
@@ -35,7 +42,9 @@ export default function ClueText({
       {runs.map(({ text, definition, indicator }, i) => (
         <span key={i}>
           {definition || indicator ? (
-            <mark className={classNames({ definition, indicator })}>
+            <mark
+              className={classNames({ definition: definition > 0, indicator })}
+            >
               {text}
             </mark>
           ) : (

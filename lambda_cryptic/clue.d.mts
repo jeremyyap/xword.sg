@@ -6,6 +6,9 @@ export type Clue = {
   answer: string;
   // Positions of the marked words in the clue, in order.
   definition: number[];
+  // The other half of a double definition, shown with the indicators hint.
+  // Empty for clues with wordplay.
+  secondDefinition: number[];
   // Empty when the wordplay has no indicator.
   indicators: number[];
   // Shown with the indicators hint. May be empty.

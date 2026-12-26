@@ -49,10 +49,19 @@ export function validateClue(clue, date) {
         mark < words.length &&
         (i === 0 || mark > marks[i - 1]),
     );
-  if (!marksOk(clue.definition) || !marksOk(clue.indicators)) {
+  const { definition, secondDefinition, indicators } = clue;
+  if (![definition, secondDefinition, indicators].every(marksOk)) {
     errors.push("The marked words don't match the clue.");
-  } else if (words.length > 0 && clue.definition.length === 0) {
-    errors.push("Mark the definition.");
+  } else {
+    if (words.length > 0 && definition.length === 0) {
+      errors.push("Mark the definition.");
+    }
+    if (secondDefinition.some((mark) => definition.includes(mark))) {
+      errors.push("A word can't be in both definitions.");
+    }
+    if (secondDefinition.length > 0 && indicators.length > 0) {
+      errors.push("A double definition has no indicators.");
+    }
   }
 
   // Optional: shown with the indicators hint.
