@@ -40,6 +40,8 @@ export type IpuzData = {
   publisher?: string;
   title: string;
   intro?: string;
+  // Shown after the solve, as plain text: the "Did you know?" line.
+  explanation?: string;
   difficulty?: string;
   block?: string;
   empty: string;

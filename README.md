@@ -101,7 +101,8 @@ list; those are marked _(editors)_ below, and the API refuses them to
 anyone else.
 
 - **Editing:** black squares (mirrored through the centre by default),
-  letters, circled squares and clues, with undo.
+  letters, circled squares and clues, with undo. An optional "Did you know?"
+  line, shown after solving, is saved as ipuz's `explanation`, in plain text.
 - **Schedule** _(editors)_: a calendar of published, queued and empty days. Open any
   of them, or start a puzzle for an empty one.
 - **Save** _(editors)_: queue the puzzle for its date, move it to another date, take

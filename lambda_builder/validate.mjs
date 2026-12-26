@@ -4,6 +4,7 @@
 export const MIN_SIZE = 3;
 export const MAX_SIZE = 15;
 const MAX_CLUE_LENGTH = 300;
+const MAX_EXPLANATION_LENGTH = 300;
 
 const cellNumber = (cell) =>
   typeof cell === "number"
@@ -60,6 +61,15 @@ export function validatePuzzle(puzzle, date) {
   }
   if (puzzle.title !== date) {
     errors.push(`The title should be the date, ${date}.`);
+  }
+
+  const { explanation } = puzzle;
+  if (explanation !== undefined) {
+    if (typeof explanation !== "string") {
+      errors.push('The "Did you know?" line isn\'t text.');
+    } else if (explanation.length > MAX_EXPLANATION_LENGTH) {
+      errors.push('The "Did you know?" line is too long.');
+    }
   }
 
   let empty = 0;

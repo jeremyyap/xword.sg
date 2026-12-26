@@ -351,6 +351,14 @@ test("the validator accepts the shape the builder exports", () => {
   );
 });
 
+test("the explanation is optional, but must be short text", () => {
+  const errors = (explanation) =>
+    validatePuzzle({ ...puzzle("2027-01-11"), explanation }, "2027-01-11");
+  assert.deepEqual(errors("Cats sleep a lot."), []);
+  assert.match(errors("x".repeat(301)).join(" "), /too long/);
+  assert.match(errors(["Cats"]).join(" "), /isn't text/);
+});
+
 test("hands out a signed link to the word list", async () => {
   const { call } = setup();
   const res = await call("GET", "/api/builder/wordlist");
