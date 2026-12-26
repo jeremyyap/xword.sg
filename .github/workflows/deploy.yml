@@ -55,8 +55,11 @@ jobs:
         working-directory: terraform
         run: |
           terraform init
+          # Pull requests only read the state, and a newer push cancels them,
+          # which could leave a lock behind and block deploys.
+          lock=$([ "$GITHUB_EVENT_NAME" = pull_request ] && echo false || echo true)
           set +e
-          terraform plan -lock-timeout=5m -detailed-exitcode -out=tfplan
+          terraform plan -lock="$lock" -lock-timeout=5m -detailed-exitcode -out=tfplan
           code=$?
           set -e
           [ "$code" = 1 ] && exit 1
