@@ -1,5 +1,5 @@
 export type Clue = {
-  // yyyy-MM-dd. It goes live at 10am in Singapore that day.
+  // yyyy-MM-dd. It goes live at 8am in Singapore that day.
   date: string;
   clue: string;
   // Capitals, with any spaces and hyphens.

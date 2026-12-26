@@ -85,7 +85,7 @@ export default function Player() {
         )}
         {state === "failed" && (
           <p className="message">
-            There&rsquo;s no clue here yet. New ones come out at 10am.
+            There&rsquo;s no clue here yet. New ones come out at 8am.
           </p>
         )}
       </main>

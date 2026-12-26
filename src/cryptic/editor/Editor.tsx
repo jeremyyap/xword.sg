@@ -117,7 +117,7 @@ export default function Editor({ api }: Props) {
       setDraft({ clue: saved, source: { status, clue: saved } });
       return status === "published"
         ? "Updated. Players get it within a couple of minutes."
-        : `Queued for 10am on ${humanDate(saved.date)}.`;
+        : `Queued for 8am on ${humanDate(saved.date)}.`;
     });
 
   const remove = () => {

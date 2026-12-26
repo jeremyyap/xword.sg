@@ -218,7 +218,7 @@ export default function Game({ clue, preview = false }: Props) {
               <button type="button" className="main-button" onClick={share}>
                 Share
               </button>
-              <p className="quiet">{notice || "New clues come out at 10am."}</p>
+              <p className="quiet">{notice || "New clues come out at 8am."}</p>
             </>
           )}
         </section>

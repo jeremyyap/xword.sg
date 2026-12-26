@@ -206,7 +206,7 @@ accounts in `BUILDER_ADMINS`. Its API is in `lambda_cryptic/`. Clues wait in
 the queue bucket as `cryptics/YYYY-MM-DD.json`, where removed and overwritten
 ones are kept for 30 days.
 
-**Publishing:** a second function in `lambda_cryptic/` runs at 10am Singapore
+**Publishing:** a second function in `lambda_cryptic/` runs at 8am Singapore
 time. It publishes every queued clue that's due, so it catches up on a day it
 missed. On a day with no clue, the last one stays up. It posts to Telegram only
 if the secret `CRYPTIC_TELEGRAM_CHAT_ID` is set

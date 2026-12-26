@@ -56,9 +56,9 @@ function setup({ site = {}, queue = {}, now = "2027-01-10T05:00:00Z" } = {}) {
   return { buckets, call, publish, announced };
 }
 
-test("days open at 10am in Singapore", () => {
-  assert.equal(firstOpenDate(new Date("2027-01-10T01:59:59Z")), "2027-01-10");
-  assert.equal(firstOpenDate(new Date("2027-01-10T02:00:00Z")), "2027-01-11");
+test("days open at 8am in Singapore", () => {
+  assert.equal(firstOpenDate(new Date("2027-01-09T23:59:59Z")), "2027-01-10");
+  assert.equal(firstOpenDate(new Date("2027-01-10T00:00:00Z")), "2027-01-11");
 });
 
 test("enumeration follows the answer's words", () => {
@@ -162,7 +162,7 @@ test("publishes what's due, once, and nothing early", async () => {
   const { publish, buckets, announced } = setup({
     site: files("2027-01-07"),
     queue: files("2027-01-07", "2027-01-09", "2027-01-10", "2027-01-11"),
-    now: "2027-01-10T02:00:05Z",
+    now: "2027-01-10T00:00:05Z",
   });
   assert.deepEqual(await publish(), ["2027-01-09", "2027-01-10"]);
   assert.equal(JSON.parse(buckets.site[key("latest")]).date, "2027-01-10");

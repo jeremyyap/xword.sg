@@ -2,9 +2,6 @@
 // both hold cryptics/YYYY-MM-DD.json; the site also has latest.json and
 // index.json, the list of published dates.
 
-// Clues are published at 10:00 in Singapore (UTC+8), i.e. 02:00 UTC.
-const PUBLISH_HOUR_UTC = 2;
-
 export const PREFIX = "cryptics/";
 export const key = (date) => `${PREFIX}${date}.json`;
 export const LATEST = key("latest");
@@ -12,11 +9,9 @@ export const INDEX = key("index");
 
 const DATE_KEY = new RegExp(`^${PREFIX}(\\d{4}-\\d{2}-\\d{2})\\.json$`);
 
-// The newest date due by now: today from 10am in Singapore, yesterday before.
-export function lastDueDate(now) {
-  const shifted = new Date(now.getTime() - PUBLISH_HOUR_UTC * 3600 * 1000);
-  return shifted.toISOString().slice(0, 10);
-}
+// The newest date due by now. Clues are published at 8am in Singapore
+// (UTC+8), which is midnight UTC, so it's simply the date in UTC.
+export const lastDueDate = (now) => now.toISOString().slice(0, 10);
 
 // The first date still waiting to be published.
 export function firstOpenDate(now) {

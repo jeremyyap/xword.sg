@@ -7,7 +7,7 @@
 //   POST   /api/editor/clues/DATE/move    <- { to: DATE } (queued only)
 //
 // "published" clues are live on the site; "queued" ones wait in the queue
-// bucket for the publisher (10am Singapore time on their date). Saving a
+// bucket for the publisher (8am Singapore time on their date). Saving a
 // published clue updates the live copy, the queue copy and, if it's the
 // newest, latest.json. Players get it within a minute or so.
 //
