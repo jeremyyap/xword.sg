@@ -70,16 +70,16 @@ repository settings:
   `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_CLIENT_SECRET`.
 - Optional secret `BUILDER_ADMINS`: who may use the builder (see below).
 
-To deploy from your own machine instead, build first, since Terraform
-uploads the site from `dist/`:
+To check a plan on your own machine, build first, since Terraform compares
+the live site with your local build. Don't apply from there: an old build
+would replace the live site.
 
 ```bash
 npm run build
-make plan
-make apply
+. ./.env && terraform -chdir=terraform plan
 ```
 
-`make` loads `.env`, which holds the Terraform variables that stay out of
+`.env` holds the Terraform variables that stay out of
 this repo: `TF_VAR_TELEGRAM_BOT_TOKEN`, `TF_VAR_TELEGRAM_CHAT_ID` and
 `TF_VAR_ALERT_EMAIL` (for the $1 monthly budget alert), and optionally
 `TF_VAR_BUILDER_ADMINS`. The Auth0 provider
