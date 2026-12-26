@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<path fill="#fbfaf6" d="M0 0h64v64H0z"/>
+<g transform="rotate(0 32 32)">
+<circle cx="32" cy="20" r="11" fill="#f6c90e"/>
+</g>
+<g transform="rotate(90 32 32)">
+<circle cx="32" cy="20" r="11" fill="#f6c90e"/>
+</g>
+<g transform="rotate(180 32 32)">
+<circle cx="32" cy="20" r="11" fill="#f6c90e"/>
+</g>
+<g transform="rotate(270 32 32)">
+<circle cx="32" cy="20" r="11" fill="#f6c90e"/>
+</g>
+<path fill="#fbfaf6" d="M32 19L45 32L32 45L19 32Z"/>
+<circle cx="32" cy="32" r="5.5" fill="#1f4e9c"/>
+<path fill="#d7261e" d="M0 -15L15 0L0 15L-15 0Z"/>
+<path fill="#fbfaf6" d="M0 -7L7 0L0 7L-7 0Z"/>
+<path fill="#d7261e" d="M64 -15L79 0L64 15L49 0Z"/>
+<path fill="#fbfaf6" d="M64 -7L71 0L64 7L57 0Z"/>
+<path fill="#d7261e" d="M0 49L15 64L0 79L-15 64Z"/>
+<path fill="#fbfaf6" d="M0 57L7 64L0 71L-7 64Z"/>
+<path fill="#d7261e" d="M64 49L79 64L64 79L49 64Z"/>
+<path fill="#fbfaf6" d="M64 57L71 64L64 71L57 64Z"/>
+<path fill="none" stroke="#d9d3c6" stroke-width="2" d="M0 0h64v64H0z"/>
+</svg>

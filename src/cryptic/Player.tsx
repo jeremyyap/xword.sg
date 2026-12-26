@@ -6,6 +6,7 @@ import Modal from "../Modal";
 import Archive from "./Archive";
 import Game from "./Game";
 import Help from "./Help";
+import { tilesFor } from "./tiles";
 
 type State = { clue: Clue } | "loading" | "failed";
 
@@ -55,7 +56,10 @@ export default function Player() {
 
   return (
     <>
-      <header className="header">
+      <header
+        className="header"
+        style={clue ? { backgroundImage: tilesFor(clue.date) } : undefined}
+      >
         <button
           type="button"
           className="round-button"
