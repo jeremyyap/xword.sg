@@ -23,21 +23,23 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
       className={classnames({ sidebar: true, open: isSidebarOpen })}
       inert={!isSidebarOpen}
     >
-      <button
-        type="button"
-        className="plain-button sidebar-close"
-        aria-label="Close menu"
-        onClick={handleClose}
-      >
-        <IconX size={28} />
-      </button>
-      <h2 className="sidebar-title">
-        Xword{"\u00a0"}
-        <span>SG</span> <small>Beta</small>
-      </h2>
+      <div className="sidebar-header">
+        <h2 className="sidebar-title">
+          Xword{"\u00a0"}
+          <span>SG</span>
+        </h2>
+        <button
+          type="button"
+          className="plain-button sidebar-close"
+          aria-label="Close menu"
+          onClick={handleClose}
+        >
+          <IconX size={28} />
+        </button>
+      </div>
       {!isLoading && isAuthenticated && user != null && (
         <div className="sidebar-profile">
-          <img src={user.picture} alt={user.name} width={48} height={48} />
+          <img src={user.picture} alt={user.name} width={68} height={68} />
           <h3>Logged in as {user.name}</h3>
         </div>
       )}
@@ -47,8 +49,10 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
           className="plain-button sidebar-item"
           onClick={() => loginWithRedirect()}
         >
-          <MaskIcon src={loginIcon} size={26} />
-          Login
+          <span className="sidebar-icon blue">
+            <MaskIcon src={loginIcon} size={26} />
+          </span>
+          <span className="sidebar-label">Login</span>
         </button>
       )}
       {isAuthenticated && !isLoading && (
@@ -59,25 +63,43 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
             logout({ logoutParams: { returnTo: window.location.origin } })
           }
         >
-          <MaskIcon src={logoutIcon} size={26} />
-          Logout
+          <span className="sidebar-icon blue">
+            <MaskIcon src={logoutIcon} size={26} />
+          </span>
+          <span className="sidebar-label">Logout</span>
         </button>
       )}
       <a className="sidebar-item" href="/builder/">
-        <MaskIcon src={pencil} size={26} />
-        Make a crossword
+        <span className="sidebar-icon yellow">
+          <MaskIcon src={pencil} size={26} />
+        </span>
+        <span className="sidebar-label">Make a crossword</span>
       </a>
       <a className="sidebar-item" href="https://jeremyy.dev">
-        <MaskIcon src={gamepad} size={26} />
-        More games
+        <span className="sidebar-icon red">
+          <MaskIcon src={gamepad} size={26} />
+        </span>
+        <span className="sidebar-label">More games</span>
       </a>
       <a
         className="sidebar-item"
         href="https://www.github.com/jeremyyap/xword-sg"
       >
-        <MaskIcon src={brandGit} size={26} />
-        Source code
+        <span className="sidebar-icon black">
+          <MaskIcon src={brandGit} size={26} />
+        </span>
+        <span className="sidebar-label">Source code</span>
       </a>
+      <div className="sidebar-blocks" aria-hidden="true">
+        <div />
+        <div />
+        <div className="blue" />
+        <div />
+        <div />
+        <div className="yellow" />
+        <div className="black" />
+        <div className="red" />
+      </div>
     </div>
   );
 }

@@ -15,6 +15,9 @@
   --on-red: #ffffff;
   --on-blue: #ffffff;
   --on-yellow: #111111;
+  /* The menu's black blocks, which are white in the dark. */
+  --black: var(--ink);
+  --on-black: #ffffff;
   /* Puzzles started but not solved, in the archive. */
   --pale-blue: #c3d0e6;
   /* Answers that the selected clue mentions. */
@@ -55,6 +58,8 @@
     --reference: #5c4a1c;
     --red-text: #e8776c;
     --on-yellow: #111111;
+    --black: #f1ede4;
+    --on-black: #111111;
 
     color-scheme: dark;
     color: #f1ede4;
@@ -638,8 +643,10 @@ a:focus-visible {
   mask: var(--icon) center / contain no-repeat;
 }
 
-/* The menu: a panel ruled into blocks. */
+/* The menu: rows with coloured icon blocks, above an empty composition. */
 .sidebar {
+  --icon-column: 68px;
+
   position: fixed;
   top: 0;
   bottom: 0;
@@ -650,6 +657,7 @@ a:focus-visible {
   gap: var(--line);
   width: 360px;
   max-width: 90vw;
+  overflow-y: auto;
   border-right: var(--line) solid var(--rule);
   background: var(--rule);
   transform: translateX(-105%);
@@ -660,79 +668,126 @@ a:focus-visible {
     transform: translateX(0);
   }
 
-  > * {
-    margin: 0;
-    background: var(--paper);
+  .blue {
+    background: var(--blue);
+    color: var(--on-blue);
+  }
+  .yellow {
+    background: var(--yellow);
+    color: var(--on-yellow);
+  }
+  .red {
+    background: var(--red);
+    color: var(--on-red);
+  }
+  .black {
+    background: var(--black);
+    color: var(--on-black);
+  }
+
+  .sidebar-header,
+  .sidebar-profile,
+  .sidebar-item {
+    display: flex;
+    flex: none;
+    gap: var(--line);
+    width: 100%;
+    min-height: 68px;
   }
 
   .sidebar-title {
-    padding: 28px 24px 20px;
-    background: var(--red);
-    color: var(--on-red);
+    flex: 1;
+    margin: 0;
+    padding: 14px 20px;
+    background: var(--paper);
     font-size: 28px;
     letter-spacing: -0.03em;
 
-    small {
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      opacity: 0.85;
+    span {
+      color: var(--red-text);
     }
   }
 
   .sidebar-close {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 48px;
-    height: 48px;
+    flex: 0 0 var(--icon-column);
     display: flex;
     align-items: center;
     justify-content: center;
-    border-left: var(--line) solid var(--rule);
-    border-bottom: var(--line) solid var(--rule);
     background: var(--paper);
   }
 
   .sidebar-profile {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 24px;
-
     img {
-      border: var(--line) solid var(--rule);
+      flex: none;
+      width: var(--icon-column);
+      height: auto;
+      background: var(--paper);
+      object-fit: cover;
     }
     h3 {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
       margin: 0;
+      padding: 8px 20px;
+      background: var(--paper);
       font-size: 16px;
+      overflow-wrap: anywhere;
     }
   }
 
   .sidebar-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 18px 24px;
     color: inherit;
     font-size: 19px;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
 
-    &:hover {
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+    &:hover .sidebar-label {
       background: var(--yellow);
       color: var(--on-yellow);
     }
   }
 
-  /* The rest of the panel: an empty blue field. */
-  &::after {
-    content: "";
+  .sidebar-icon {
+    flex: 0 0 var(--icon-column);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar-label {
     flex: 1;
-    background: var(--blue);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    background: var(--paper);
+  }
+
+  /* The rest of the panel: mostly empty, with small blocks at the bottom. */
+  .sidebar-blocks {
+    flex: 1;
+    display: grid;
+    grid-template-columns: var(--icon-column) 1fr 44px 56px;
+    grid-template-rows: 1fr 76px 44px;
+    gap: var(--line);
+    min-height: 0;
+    overflow: hidden;
+
+    > :not([class]) {
+      background: var(--paper);
+    }
+    > :nth-child(2) {
+      grid-column: 2 / -1;
+    }
+    > :nth-child(3),
+    > :nth-child(4) {
+      grid-row: 2 / 4;
+    }
   }
 }
 
