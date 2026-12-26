@@ -2,9 +2,9 @@
   "name": "xword-saves",
   "private": true,
   "type": "module",
-  "description": "GET/POST /api/saves/{date}: a player's progress, behind CloudFront.",
+  "description": "GET/POST /api/saves/{date}: a player's progress, and PUT /api/feedback/{date}, behind CloudFront.",
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1190.0",
-    "@jeremyyap/shared": "git+https://github.com/jeremyyap/jeremyyap.github.io.git#shared-v1.0.0"
+    "@jeremyyap/shared": "git+https://github.com/jeremyyap/jeremyyap.github.io.git#shared-v1.1.0"
   }
 }

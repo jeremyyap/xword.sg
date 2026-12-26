@@ -120,8 +120,9 @@ resource "aws_lambda_function" "builder" {
 
   environment {
     variables = {
-      QUEUE_BUCKET = aws_s3_bucket.queue.id
-      SITE_BUCKET  = aws_s3_bucket.site.id
+      QUEUE_BUCKET   = aws_s3_bucket.queue.id
+      SITE_BUCKET    = aws_s3_bucket.site.id
+      FEEDBACK_TABLE = aws_dynamodb_table.feedback.name
       # Not the distribution's ID: the distribution depends on this function,
       # so the function finds it by its domain instead.
       SITE_DOMAIN  = var.domain

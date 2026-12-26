@@ -1,5 +1,6 @@
 // The builder API (lambda_builder/app.mjs), at /api/builder/*.
 import { useAuth0 } from "@auth0/auth0-react";
+import type { FeedbackSummary } from "@jeremyyap/shared/lambda/feedback";
 import { createRequest } from "@jeremyyap/shared/web/request";
 import { useMemo } from "react";
 import { API_URL } from "../config";
@@ -48,6 +49,14 @@ export function useBuilderApi() {
           `/puzzles/${date}/move`,
           { to },
         ),
+      // Up to 31 days, without those that have none.
+      feedback: (from: string, to: string) =>
+        request<{ feedback: FeedbackSummary[] }>(
+          "GET",
+          `/feedback?from=${from}&to=${to}`,
+        ),
+      removeFeedback: (date: string, id: string) =>
+        request("DELETE", `/feedback/${date}/${id}`),
       clues: () =>
         request<{ clues: Record<string, PastClue[]> }>("GET", "/clues"),
       wordList: () =>
