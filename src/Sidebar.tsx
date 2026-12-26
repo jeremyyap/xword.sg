@@ -73,7 +73,7 @@ export default function Sidebar({ isSidebarOpen, handleClose }: Props) {
       </a>
       <a
         className="sidebar-item"
-        href="https://www.github.com/jeremyyap/xword.sg"
+        href="https://www.github.com/jeremyyap/xword-sg"
       >
         <MaskIcon src={brandGit} size={26} />
         Source code
