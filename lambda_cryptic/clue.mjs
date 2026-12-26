@@ -2,6 +2,7 @@
 // the API, the publisher, the editor and the player.
 
 export const MAX_ANSWER_LETTERS = 15;
+export const MAX_DEFINITIONS = 3;
 const MAX_TEXT = 500;
 
 // The words of a clue. Marks (definition, indicators) are positions in this.
@@ -49,18 +50,28 @@ export function validateClue(clue, date) {
         mark < words.length &&
         (i === 0 || mark > marks[i - 1]),
     );
-  const { definition, secondDefinition, indicators } = clue;
-  if (![definition, secondDefinition, indicators].every(marksOk)) {
+  const { definitions, indicators } = clue;
+  if (
+    !Array.isArray(definitions) ||
+    definitions.length < 1 ||
+    definitions.length > MAX_DEFINITIONS
+  ) {
+    errors.push(`A clue has 1 to ${MAX_DEFINITIONS} definitions.`);
+  } else if (![...definitions, indicators].every(marksOk)) {
     errors.push("The marked words don't match the clue.");
   } else {
-    if (words.length > 0 && definition.length === 0) {
-      errors.push("Mark the definition.");
+    if (words.length > 0 && definitions.some((marks) => marks.length === 0)) {
+      errors.push(
+        definitions.length === 1
+          ? "Mark the definition."
+          : "Mark every definition, or remove the empty one.",
+      );
     }
-    if (secondDefinition.some((mark) => definition.includes(mark))) {
-      errors.push("A word can't be in both definitions.");
+    if (new Set(definitions.flat()).size < definitions.flat().length) {
+      errors.push("A word can't be in two definitions.");
     }
-    if (secondDefinition.length > 0 && indicators.length > 0) {
-      errors.push("A double definition has no indicators.");
+    if (definitions.length > 1 && indicators.length > 0) {
+      errors.push("A double or triple definition has no indicators.");
     }
   }
 

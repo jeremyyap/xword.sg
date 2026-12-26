@@ -4,6 +4,7 @@ import Keyboard from "react-simple-keyboard";
 import "react-simple-keyboard/build/css/index.css";
 import {
   answerLetters,
+  clueWords,
   enumeration,
   type Clue,
 } from "../../lambda_cryptic/clue.mjs";
@@ -31,6 +32,31 @@ const hintsText = (hints: Hints) => {
     ? "no hints"
     : `${count} ${count === 1 ? "hint" : "hints"}`;
 };
+
+// What to say about the hints used so far.
+function hintNotes(clue: Clue, hints: Hints): string {
+  const notes: string[] = [];
+  const isLit = clue.definitions[0].length === clueWords(clue.clue).length;
+  if (hints.definition && isLit) {
+    notes.push("The whole clue is the definition.");
+  }
+  if (hints.indicators) {
+    notes.push(clue.indicatorNote || defaultIndicatorNote(clue));
+  }
+  return notes.join(" ");
+}
+
+function defaultIndicatorNote({ definitions, indicators }: Clue): string {
+  if (definitions.length === 2) {
+    return "No indicators here. It's a double definition, and the second one is marked.";
+  }
+  if (definitions.length > 2) {
+    return "No indicators here. It's a triple definition, and the other two are marked.";
+  }
+  return indicators.length === 0
+    ? "This clue has no indicator words."
+    : "The dotted words tell you what to do with the others.";
+}
 
 // Typing in the editor's fields, or behind a dialog, isn't for the tiles.
 const isElsewhere = (target: EventTarget | null) =>
@@ -186,20 +212,11 @@ export default function Game({ clue, preview = false }: Props) {
     }
   };
 
-  const indicatorNote =
-    clue.indicatorNote ||
-    (clue.secondDefinition.length > 0
-      ? "No indicators here. It's a double definition, and the second one is marked."
-      : clue.indicators.length === 0
-        ? "This clue has no indicator words."
-        : "The dotted words tell you what to do with the others.");
-
   return (
     <>
       <ClueText
         clue={clue}
-        showDefinition={hints.definition || solved}
-        showIndicators={hints.indicators || solved}
+        show={solved ? { definition: true, indicators: true } : hints}
       />
       <div className={isWrong ? "wrong" : undefined}>
         <AnswerTiles
@@ -239,7 +256,7 @@ export default function Game({ clue, preview = false }: Props) {
               ? "Pick a tile to reveal its letter."
               : isWrong
                 ? "Not quite. Try again."
-                : hints.indicators && indicatorNote}
+                : hintNotes(clue, hints)}
           </p>
           <div className="hints" role="group" aria-label="Hints">
             <HintCup

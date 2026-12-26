@@ -113,6 +113,12 @@
   align-items: center;
   gap: 12px 20px;
   margin-bottom: 8px;
+
+  /* The links for the definitions sit with the rows above them. */
+  .field + & {
+    margin-bottom: 16px;
+    font-size: 15px;
+  }
 }
 
 /* The page in small, on its own background. */

@@ -1,54 +1,63 @@
-import classNames from "classnames";
 import {
   clueWords,
   enumeration,
   type Clue,
 } from "../../lambda_cryptic/clue.mjs";
+import type { Hints } from "./progress";
 
 type Props = {
   clue: Clue;
-  showDefinition: boolean;
-  showIndicators: boolean;
+  // Which marks to show.
+  show: Pick<Hints, "definition" | "indicators">;
 };
 
-// The clue, with the words that a hint has revealed marked. Neighbouring
-// words with the same marks share one highlight, but two definitions side by
-// side get one each.
-export default function ClueText({
-  clue,
-  showDefinition,
-  showIndicators,
-}: Props) {
-  const runs: { text: string; definition: 0 | 1 | 2; indicator: boolean }[] =
-    [];
-  clueWords(clue.clue).forEach((word, i) => {
-    const definition =
-      showDefinition && clue.definition.includes(i)
-        ? 1
-        : showIndicators && clue.secondDefinition.includes(i)
-          ? 2
-          : 0;
-    const indicator = showIndicators && clue.indicators.includes(i);
+// Splits positions into runs of neighbours with the same label.
+function runsOf<T>(positions: number[], label: (i: number) => T) {
+  const runs: { label: T; positions: number[] }[] = [];
+  for (const i of positions) {
     const last = runs.at(-1);
-    if (last?.definition === definition && last.indicator === indicator) {
-      last.text += ` ${word}`;
+    if (last && last.label === label(i)) {
+      last.positions.push(i);
     } else {
-      runs.push({ text: word, definition, indicator });
+      runs.push({ label: label(i), positions: [i] });
     }
-  });
+  }
+  return runs;
+}
+
+// The clue, with the words that a hint has revealed marked. Indicators are
+// marked inside definitions, so an &lit clue has one highlight all the way
+// across, while definitions side by side get one each.
+export default function ClueText({ clue, show }: Props) {
+  const words = clueWords(clue.clue);
+
+  // Which definition a word is in, if it's shown, or -1.
+  const definitionAt = (i: number) => {
+    const at = clue.definitions.findIndex((marks) => marks.includes(i));
+    return (at === 0 ? show.definition : show.indicators) ? at : -1;
+  };
+  const isIndicator = (i: number) =>
+    show.indicators && clue.indicators.includes(i);
+
+  const textOf = (positions: number[]) =>
+    runsOf(positions, isIndicator).map((run, r) => {
+      const text = run.positions.map((i) => words[i]).join(" ");
+      return (
+        <span key={run.positions[0]}>
+          {r > 0 && " "}
+          {run.label ? <mark className="indicator">{text}</mark> : text}
+        </span>
+      );
+    });
 
   return (
     <p className="clue">
-      {runs.map(({ text, definition, indicator }, i) => (
-        <span key={i}>
-          {definition || indicator ? (
-            <mark
-              className={classNames({ definition: definition > 0, indicator })}
-            >
-              {text}
-            </mark>
+      {runsOf([...words.keys()], definitionAt).map((run) => (
+        <span key={run.positions[0]}>
+          {run.label >= 0 ? (
+            <mark className="definition">{textOf(run.positions)}</mark>
           ) : (
-            text
+            textOf(run.positions)
           )}{" "}
         </span>
       ))}

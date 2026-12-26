@@ -15,8 +15,7 @@ export const newDraft = (date: string): Draft => ({
     date,
     clue: "",
     answer: "",
-    definition: [],
-    secondDefinition: [],
+    definitions: [[]],
     indicators: [],
     indicatorNote: "",
     explanation: "",
@@ -27,7 +26,7 @@ export const newDraft = (date: string): Draft => ({
 export function loadDraft(): Draft {
   try {
     const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
-    return saved?.clue ? saved : newDraft("");
+    return Array.isArray(saved?.clue?.definitions) ? saved : newDraft("");
   } catch {
     return newDraft("");
   }
@@ -77,8 +76,7 @@ export function withText(clue: Clue, text: string): Clue {
   return {
     ...clue,
     clue: text,
-    definition: remap(clue.definition),
-    secondDefinition: remap(clue.secondDefinition),
+    definitions: clue.definitions.map(remap),
     indicators: remap(clue.indicators),
   };
 }

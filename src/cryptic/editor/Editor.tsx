@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   clueWords,
   enumeration,
+  MAX_DEFINITIONS,
   validateClue,
   type Clue,
 } from "../../../lambda_cryptic/clue.mjs";
@@ -182,20 +183,53 @@ export default function Editor({ api }: Props) {
             onChange={(e) => edit({ answer: e.target.value.toUpperCase() })}
           />
         </label>
-        <WordMarks
-          label="Definition hint"
-          words={words}
-          marks={clue.definition}
-          colour="yellow"
-          onChange={(definition) => edit({ definition })}
-        />
-        <WordMarks
-          label="Second definition (only for double definitions)"
-          words={words}
-          marks={clue.secondDefinition}
-          colour="yellow"
-          onChange={(secondDefinition) => edit({ secondDefinition })}
-        />
+        {clue.definitions.map((marks, d) => (
+          <WordMarks
+            key={d}
+            label={d === 0 ? "Definition hint" : `Definition ${d + 1}`}
+            words={words}
+            marks={marks}
+            colour="yellow"
+            onChange={(marks) =>
+              edit({
+                definitions: clue.definitions.map((old, i) =>
+                  i === d ? marks : old,
+                ),
+              })
+            }
+          />
+        ))}
+        <div className="actions">
+          {words.length > 0 && clue.definitions.length === 1 && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => edit({ definitions: [[...words.keys()]] })}
+            >
+              Mark the whole clue (&amp;lit)
+            </button>
+          )}
+          {clue.definitions.length < MAX_DEFINITIONS && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => edit({ definitions: [...clue.definitions, []] })}
+            >
+              Add another definition
+            </button>
+          )}
+          {clue.definitions.length > 1 && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() =>
+                edit({ definitions: clue.definitions.slice(0, -1) })
+              }
+            >
+              Remove definition {clue.definitions.length}
+            </button>
+          )}
+        </div>
         <WordMarks
           label="Indicators hint (none is fine)"
           words={words}

@@ -17,7 +17,8 @@ export default function Help() {
       </ul>
       <p>
         A few clues are double definitions instead: two meanings of the same
-        word, side by side.
+        word, side by side. Rarer still, there are three meanings, or the whole
+        clue is both the definition and the wordplay.
       </p>
       <p>
         The number in brackets is the length of the answer. Ignore what the

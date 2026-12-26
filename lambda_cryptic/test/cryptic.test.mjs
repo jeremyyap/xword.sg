@@ -9,8 +9,7 @@ const clue = (date, extra = {}) => ({
   date,
   clue: "Terribly ruin ad for spiky fruit",
   answer: "DURIAN",
-  definition: [4, 5],
-  secondDefinition: [],
+  definitions: [[4, 5]],
   indicators: [0],
   indicatorNote: "",
   explanation: "Anagram (terribly) of RUIN AD",
@@ -79,24 +78,42 @@ test("clue checks", () => {
   assert.equal(problems({ answer: "Durian" }).length, 1);
   assert.equal(problems({ answer: "DURIAN " }).length, 1);
   assert.equal(problems({ answer: "A".repeat(16) }).length, 1);
-  assert.equal(problems({ definition: [] }).length, 1);
-  assert.equal(problems({ definition: [6] }).length, 1);
-  assert.equal(problems({ definition: [5, 4] }).length, 1);
+  assert.equal(problems({ definitions: [[]] }).length, 1);
+  assert.equal(problems({ definitions: [[6]] }).length, 1);
+  assert.equal(problems({ definitions: [[5, 4]] }).length, 1);
   assert.equal(problems({ explanation: " " }).length, 1);
   assert.equal(validateClue(null, "2027-01-11").length, 1);
 });
 
-test("double definitions", () => {
-  const problems = (extra) =>
+test("double and triple definitions", () => {
+  const problems = (definitions, indicators = []) =>
+    validateClue(clue("2027-01-11", { definitions, indicators }), "2027-01-11")
+      .length;
+  assert.equal(problems([[4, 5], [0]]), 0);
+  assert.equal(problems([[4, 5], [0], [1, 2]]), 0);
+  assert.equal(problems([[4], [0], [1], [2]]), 1);
+  assert.equal(problems([[4, 5], []]), 1);
+  assert.equal(
+    problems([
+      [4, 5],
+      [3, 4],
+    ]),
+    1,
+  );
+  assert.equal(problems([[4, 5], [6]]), 1);
+  assert.equal(problems([[4, 5], [0]], [1]), 1);
+  assert.equal(problems([]), 1);
+  assert.equal(problems(undefined), 1);
+});
+
+test("an &lit clue's definition is every word, indicators included", () => {
+  assert.deepEqual(
     validateClue(
-      clue("2027-01-11", { indicators: [], ...extra }),
+      clue("2027-01-11", { definitions: [[0, 1, 2, 3, 4, 5]] }),
       "2027-01-11",
-    );
-  assert.deepEqual(problems({ secondDefinition: [0, 1] }), []);
-  assert.equal(problems({ secondDefinition: [3, 4] }).length, 1);
-  assert.equal(problems({ secondDefinition: [1], indicators: [0] }).length, 1);
-  assert.equal(problems({ secondDefinition: [6] }).length, 1);
-  assert.equal(problems({ secondDefinition: undefined }).length, 1);
+    ),
+    [],
+  );
 });
 
 test("only editors get in", async () => {
