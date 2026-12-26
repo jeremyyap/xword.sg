@@ -97,7 +97,7 @@ button {
   gap: 14px;
   height: 104px;
   margin-bottom: 38px;
-  /* The player sets the day's tiles (tiles.ts). */
+  /* The player sets the day's tiles. */
   background: url("/tiles/blossom.svg") center top;
 
   @media (max-height: 720px) {

@@ -196,7 +196,7 @@ export default function Game({ clue, preview = false }: Props) {
       `“${clue.clue}” (${enumeration(clue.answer)})`,
       `Solved with ${hintsText(hints)} ${squares || "☕"}`,
     ].join("\n");
-    const url = `${window.location.origin}/?d=${clue.date}`;
+    const url = `${window.location.origin}/${clue.date}`;
     try {
       if (navigator.share && hasTouchScreen) {
         await navigator.share({ text, url });

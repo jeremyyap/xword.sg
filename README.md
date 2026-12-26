@@ -213,7 +213,13 @@ missed. On a day with no clue, the last one stays up. It posts to Telegram only
 if the secret `CRYPTIC_TELEGRAM_CHAT_ID` is set
 (`TF_VAR_CRYPTIC_TELEGRAM_CHAT_ID` in `.env`).
 
+**Shared links:** each clue has its own page, `/YYYY-MM-DD`, so that chat apps
+can show the clue on that day's tiles. A third function in `lambda_cryptic/`
+adds the preview tags to `index.html` and draws the picture,
+`/YYYY-MM-DD.png`.
+
 **Setting up the domain** takes two deploys: see the top of
 `terraform/cryptic.tf`.
 
-`npm test --prefix lambda_cryptic` tests the API and the publisher.
+`npm test --prefix lambda_cryptic` tests the API, the publisher and the
+shared pages.
