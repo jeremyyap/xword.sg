@@ -16,13 +16,11 @@ resource "auth0_client" "xword_sg" {
   custom_login_page_on = true
   # Only needed for embedded login (a password form on our own page).
   # The app uses Universal Login via loginWithRedirect, so keep it off.
-  cross_origin_auth = false
-  # The cryptic.jeremyy.dev and localhost:5174 addresses can go once Cryptic SG
-  # logs in through its own application, below.
-  callbacks           = ["http://localhost:5173", local.site_url, "http://localhost:5173/builder/", "${local.site_url}/builder/", "http://localhost:5174/editor/", "https://cryptic.jeremyy.dev/editor/"]
-  allowed_origins     = ["http://localhost:5173", local.site_url, "http://localhost:5174", "https://cryptic.jeremyy.dev"]
-  allowed_logout_urls = ["http://localhost:5173", local.site_url, "http://localhost:5173/builder/", "${local.site_url}/builder/", "http://localhost:5174/editor/", "https://cryptic.jeremyy.dev/editor/"]
-  web_origins         = ["http://localhost:5173", local.site_url, "http://localhost:5174", "https://cryptic.jeremyy.dev"]
+  cross_origin_auth   = false
+  callbacks           = ["http://localhost:5173", local.site_url, "http://localhost:5173/builder/", "${local.site_url}/builder/"]
+  allowed_origins     = ["http://localhost:5173", local.site_url]
+  allowed_logout_urls = ["http://localhost:5173", local.site_url, "http://localhost:5173/builder/", "${local.site_url}/builder/"]
+  web_origins         = ["http://localhost:5173", local.site_url]
 }
 
 # Cryptic SG's application (jeremyyap/cryptic-sg), so that its login page shows
