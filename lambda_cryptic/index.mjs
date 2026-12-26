@@ -1,6 +1,7 @@
-// The two Lambda entry points, wired to S3, Auth0 and Telegram:
+// The three Lambda entry points, wired to S3, Auth0 and Telegram:
 //   index.handler  the editor API (app.mjs)
 //   index.publish  the daily publisher (publish.mjs)
+//   index.page     each clue's page and picture, for shared links (page.mjs)
 //
 // The Auth0 access token comes in X-Auth-Token, because CloudFront uses
 // Authorization to sign its request to the function URL.
@@ -8,6 +9,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { S3Client } from "@aws-sdk/client-s3";
 import { createHandler } from "./app.mjs";
+import { createPageHandler } from "./page.mjs";
 import { createPublisher } from "./publish.mjs";
 import { createS3Store } from "./store.mjs";
 
@@ -63,7 +65,7 @@ async function announce(date) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           chat_id: TELEGRAM_CHAT_ID,
-          text: `New Cryptic SG clue: ${SITE_URL}/?d=${date}`,
+          text: `New Cryptic SG clue: ${SITE_URL}/${date}`,
         }),
       },
     );
@@ -76,3 +78,4 @@ async function announce(date) {
 
 export const handler = createHandler({ store, verify, admins: list(ADMINS) });
 export const publish = createPublisher({ store, announce });
+export const page = createPageHandler({ store, siteUrl: SITE_URL });

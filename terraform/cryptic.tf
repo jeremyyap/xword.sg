@@ -2,7 +2,8 @@
 # A cryptic clue a day at cryptic.jeremyy.dev: a site bucket behind its own
 # CloudFront distribution, the editor API at /api/editor/*, and a publisher
 # that runs at 8am. Clues wait in the shared queue bucket under cryptics/.
-# Both functions are in lambda_cryptic/.
+# Another function serves each clue's own page, for previews of shared links.
+# All three are in lambda_cryptic/.
 #
 # DNS is in Cloudflare (jeremyyap/jeremyyap.github.io, terraform/), with no
 # hosted zone here, as each one costs $0.50 a month. So the domain takes two
@@ -155,6 +156,19 @@ resource "aws_cloudfront_distribution" "cryptic" {
     }
   }
 
+  origin {
+    domain_name              = trimsuffix(trimprefix(aws_lambda_function_url.cryptic_page.function_url, "https://"), "/")
+    origin_id                = "page"
+    origin_access_control_id = aws_cloudfront_origin_access_control.cryptic_editor.id
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
   enabled             = true
   is_ipv6_enabled     = true
   default_root_object = "index.html"
@@ -185,6 +199,17 @@ resource "aws_cloudfront_distribution" "cryptic" {
     origin_request_policy_id = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AllViewerExceptHostHeader
   }
 
+  # A clue's own page, /YYYY-MM-DD, and its picture, /YYYY-MM-DD.png.
+  ordered_cache_behavior {
+    path_pattern           = "/20??-??-??*"
+    target_origin_id       = "page"
+    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods        = ["GET", "HEAD"]
+    cached_methods         = ["GET", "HEAD"]
+    compress               = true
+    cache_policy_id        = "658327ea-f89d-4fab-a63d-7e88639e58f6" # CachingOptimized
+  }
+
   viewer_certificate {
     cloudfront_default_certificate = !var.cryptic_domain_ready
     acm_certificate_arn            = one(aws_acm_certificate_validation.cryptic[*].certificate_arn)
@@ -206,11 +231,12 @@ data "archive_file" "lambda_cryptic" {
   type        = "zip"
   source_dir  = "${path.module}/../lambda_cryptic"
   output_path = "${path.module}/lambda_cryptic.zip"
-  excludes    = ["test", "clue.d.mts"]
+  excludes    = ["test", "clue.d.mts", "tiles.d.mts"]
 }
 
 locals {
-  # Each function's own access to the clues; both also list and read them.
+  # The access of the functions that handle the queue; both also list and read
+  # every clue.
   cryptic_functions = {
     editor = [
       {
@@ -346,6 +372,98 @@ resource "aws_lambda_permission" "cryptic_editor_invoke" {
   statement_id             = "AllowCloudFrontInvokeFunction"
   action                   = "lambda:InvokeFunction"
   function_name            = aws_lambda_function.cryptic_editor.function_name
+  principal                = "cloudfront.amazonaws.com"
+  source_arn               = aws_cloudfront_distribution.cryptic.arn
+  invoked_via_function_url = true
+}
+
+# Each clue's page and picture. It's public, so it can only read the site.
+resource "aws_iam_role" "cryptic_page" {
+  name = "cryptic_page"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "cryptic_page" {
+  name = "cryptic_page_site"
+  role = aws_iam_role.cryptic_page.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        # Listing also makes a missing clue a 404 rather than access denied.
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.cryptic.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = "${aws_s3_bucket.cryptic.arn}/*"
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "cryptic_page_logs" {
+  role       = aws_iam_role.cryptic_page.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_cloudwatch_log_group" "cryptic_page" {
+  name              = "/aws/lambda/cryptic_page"
+  retention_in_days = 14
+}
+
+resource "aws_lambda_function" "cryptic_page" {
+  function_name    = "cryptic_page"
+  filename         = data.archive_file.lambda_cryptic.output_path
+  source_code_hash = data.archive_file.lambda_cryptic.output_base64sha256
+  role             = aws_iam_role.cryptic_page.arn
+  handler          = "index.page"
+  runtime          = "nodejs26.x"
+  # Mostly for the CPU that comes with it: chat apps don't wait long for a
+  # picture.
+  memory_size = 1024
+  timeout     = 15
+
+  # CloudFront caches the answers; this caps the cost of a flood of requests.
+  reserved_concurrent_executions = 5
+
+  environment {
+    variables = {
+      SITE_BUCKET = aws_s3_bucket.cryptic.id
+      SITE_URL    = local.cryptic_url
+    }
+  }
+
+  depends_on = [aws_cloudwatch_log_group.cryptic_page]
+}
+
+resource "aws_lambda_function_url" "cryptic_page" {
+  function_name      = aws_lambda_function.cryptic_page.function_name
+  authorization_type = "AWS_IAM"
+}
+
+resource "aws_lambda_permission" "cryptic_page_url" {
+  statement_id           = "AllowCloudFrontInvokeFunctionUrl"
+  action                 = "lambda:InvokeFunctionUrl"
+  function_name          = aws_lambda_function.cryptic_page.function_name
+  principal              = "cloudfront.amazonaws.com"
+  source_arn             = aws_cloudfront_distribution.cryptic.arn
+  function_url_auth_type = "AWS_IAM"
+}
+
+resource "aws_lambda_permission" "cryptic_page_invoke" {
+  statement_id             = "AllowCloudFrontInvokeFunction"
+  action                   = "lambda:InvokeFunction"
+  function_name            = aws_lambda_function.cryptic_page.function_name
   principal                = "cloudfront.amazonaws.com"
   source_arn               = aws_cloudfront_distribution.cryptic.arn
   invoked_via_function_url = true

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHandler } from "../app.mjs";
 import { clueWords, enumeration, validateClue } from "../clue.mjs";
+import { createPageHandler } from "../page.mjs";
+import { breakLines } from "../picture.mjs";
 import { createPublisher } from "../publish.mjs";
 import { firstOpenDate, key } from "../schedule.mjs";
 
@@ -218,4 +220,53 @@ test("does nothing before the first clue", async () => {
   const { publish, buckets } = setup({ queue: files("2027-02-01") });
   assert.deepEqual(await publish(), []);
   assert.deepEqual(buckets.site, {});
+});
+
+test("a clue's page has its preview", async () => {
+  const site = {
+    ...files("2027-01-10"),
+    "index.html":
+      '<head><meta property="og:title" content="Cryptic SG" /></head><div id="root">',
+    "tiles/blossom.svg":
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>',
+  };
+  site[key("2027-01-10")] = JSON.stringify(
+    clue("2027-01-10", { clue: 'Terribly "ruin ad" for $& spiky <fruit>' }),
+  );
+  const page = createPageHandler({
+    store: { get: async (_, k) => site[k] ?? null },
+    siteUrl: "https://example.com",
+  });
+  const get = (rawPath) => page({ rawPath });
+
+  const { statusCode, body } = await get("/2027-01-10");
+  assert.equal(statusCode, 200);
+  assert.equal(body.match(/og:title/g).length, 1);
+  assert.match(
+    body,
+    /og:title" content="Terribly &quot;ruin ad&quot; for \$&amp; spiky &lt;fruit> \(6\)"/,
+  );
+  assert.match(body, /content="https:\/\/example.com\/2027-01-10.png"/);
+  assert.match(body, /<\/head><div id="root">/);
+  assert.doesNotMatch(body, /DURIAN/);
+
+  const picture = await get("/2027-01-10.png");
+  assert.equal(picture.headers["content-type"], "image/png");
+  assert.equal(
+    Buffer.from(picture.body, "base64").toString("latin1", 1, 4),
+    "PNG",
+  );
+
+  // A clue that isn't out: the plain page, and no picture.
+  assert.equal((await get("/2027-01-11")).body, site["index.html"]);
+  assert.equal((await get("/2027-01-11.png")).statusCode, 404);
+});
+
+test("lines of the picture are few and even", () => {
+  assert.deepEqual(breakLines([10, 10, 10], 1, 40), [[0, 1, 2]]);
+  assert.deepEqual(breakLines([100, 100, 100, 100], 10, 330), [
+    [0, 1],
+    [2, 3],
+  ]);
+  assert.equal(breakLines([50, 10], 1, 40), null);
 });

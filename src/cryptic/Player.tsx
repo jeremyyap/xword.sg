@@ -2,17 +2,18 @@ import { IconCalendarEvent, IconQuestionMark } from "@tabler/icons-react";
 import { format, parseISO } from "date-fns";
 import { useEffect, useState } from "react";
 import type { Clue } from "../../lambda_cryptic/clue.mjs";
+import { tilePath } from "../../lambda_cryptic/tiles.mjs";
 import Modal from "../Modal";
 import Archive from "./Archive";
 import Game from "./Game";
 import Help from "./Help";
-import { tilesFor } from "./tiles";
 
 type State = { clue: Clue } | "loading" | "failed";
 
 export default function Player() {
   const [date, setDate] = useState(
-    () => new URLSearchParams(window.location.search).get("d") ?? "latest",
+    () =>
+      /^\/(\d{4}-\d{2}-\d{2})$/.exec(window.location.pathname)?.[1] ?? "latest",
   );
   const [state, setState] = useState<State>("loading");
   const [dialog, setDialog] = useState<"help" | "archive" | null>(null);
@@ -47,9 +48,9 @@ export default function Player() {
   const open = (date: string) => {
     setDialog(null);
     setDate(date);
-    const url = new URL(window.location.href);
-    url.searchParams.set("d", date);
-    window.history.replaceState({}, "", url);
+    // The clue's own page (lambda_cryptic/page.mjs), so its address can be
+    // shared too.
+    window.history.replaceState({}, "", `/${date}`);
   };
 
   const clue = typeof state === "object" ? state.clue : null;
@@ -58,7 +59,11 @@ export default function Player() {
     <>
       <header
         className="header"
-        style={clue ? { backgroundImage: tilesFor(clue.date) } : undefined}
+        style={
+          clue
+            ? { backgroundImage: `url("/${tilePath(clue.date)}")` }
+            : undefined
+        }
       >
         <button
           type="button"
