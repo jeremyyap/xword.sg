@@ -45,6 +45,10 @@ Everything is in `terraform/`, on AWS in ap-southeast-1:
 - **Auth0** handles login; its application settings are in
   `terraform/auth0.tf`. Players log in at login.jeremyy.dev, a custom domain.
   The settings made by hand are in [docs/login.md](docs/login.md).
+  The code that checks logins is shared with other projects and comes from
+  [jeremyyap.github.io](https://github.com/jeremyyap/jeremyyap.github.io/tree/main/shared).
+  Its version is set in three places: `package.json` here, in `lambda_builder/`
+  and in `lambda_saves/`.
 
 DNS for xword.jeremyy.dev is in Cloudflare, managed from the
 jeremyyap.github.io repo.

@@ -1,6 +1,7 @@
 import { useAuth0 } from "@auth0/auth0-react";
-import { type ReactNode, useEffect, useState } from "react";
-import { ApiError, devToken, useBuilderApi } from "./api";
+import { useAccess } from "@jeremyyap/shared/web/useAccess";
+import type { ReactNode } from "react";
+import { devToken, useBuilderApi } from "./api";
 import BuilderApp from "./BuilderApp";
 
 const BUILDER_URL = `${window.location.origin}/builder/`;
@@ -14,28 +15,7 @@ export default function Access() {
     useAuth0();
   const api = useBuilderApi();
   const signedIn = devToken() !== null || isAuthenticated;
-  const [me, setMe] = useState<{ sub: string; admin: boolean } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!signedIn) {
-      return;
-    }
-    let current = true;
-    api
-      .me()
-      .then((result) => current && setMe(result))
-      .catch(
-        (e) =>
-          current &&
-          setError(
-            e instanceof ApiError ? e.message : "The builder can't be reached.",
-          ),
-      );
-    return () => {
-      current = false;
-    };
-  }, [signedIn, api]);
+  const { me, error } = useAccess(signedIn, api.me);
 
   const logIn = () =>
     loginWithRedirect({ authorizationParams: { redirect_uri: BUILDER_URL } });

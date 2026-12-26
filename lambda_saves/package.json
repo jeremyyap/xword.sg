@@ -5,6 +5,6 @@
   "description": "GET/POST /api/saves/{date}: a player's progress, behind CloudFront.",
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1190.0",
-    "jose": "^6.3.1"
+    "@jeremyyap/shared": "git+https://github.com/jeremyyap/jeremyyap.github.io.git#shared-v1.0.0"
   }
 }
