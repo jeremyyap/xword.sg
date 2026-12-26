@@ -6,6 +6,8 @@
 //   PUT    /api/builder/puzzles/DATE          <- puzzle (ipuz) -> { status }
 //   DELETE /api/builder/puzzles/DATE          (queued puzzles only)
 //   POST   /api/builder/puzzles/DATE/move     <- { to: DATE } (queued only)
+//   GET    /api/builder/feedback?from=DATE&to=DATE  -> { feedback: [summary] }
+//   DELETE /api/builder/feedback/DATE/ID
 //   GET    /api/builder/clues                 -> { clues: { ANSWER: [{ date, clue }] } }
 //   GET    /api/builder/wordlist              -> { url, updatedAt }
 //   GET    /api/builder/wordlist/versions     -> { versions: [{ id, savedAt, current }] }
@@ -29,6 +31,7 @@
 // This module has no AWS dependencies, so it can be tested with fakes; see
 // index.mjs for the real storage and cache clearing.
 
+import { createFeedbackEditor } from "@jeremyyap/shared/lambda/feedback";
 import { createClueIndex } from "./clueindex.mjs";
 import { validatePuzzle } from "./validate.mjs";
 import { checkChanges, parseWordList, saveChanges } from "./wordlist.mjs";
@@ -37,6 +40,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 const DATE = String.raw`\d{4}-\d{2}-\d{2}`;
 
 const key = (date) => `crosswords/${date}.json`;
+const FEEDBACK = "/api/builder/feedback";
 const LATEST = "crosswords/latest.json";
 
 const json = (statusCode, body) => ({
@@ -76,6 +80,7 @@ function readJson(event) {
  *           get(bucket, key): Promise<string|null>,
  *           put(bucket, key, body: string): Promise<void>,
  *           remove(bucket, key): Promise<void> }} deps.store
+ * @param {import("@jeremyyap/shared/lambda/feedback").FeedbackStore} deps.feedbackStore
  * @param {(token: string) => Promise<string|null>} deps.verify  token -> sub
  * @param {(paths: string[]) => Promise<void>} deps.invalidate
  * @param {{ read(): Promise<{ text: string, etag: string }|null>,
@@ -91,6 +96,7 @@ function readJson(event) {
  */
 export function createHandler({
   store,
+  feedbackStore,
   verify,
   invalidate,
   wordlist,
@@ -109,6 +115,7 @@ export function createHandler({
   const datesIn = async (bucket) =>
     (await taggedDatesIn(bucket)).map(({ date }) => date);
 
+  const feedbackEditor = createFeedbackEditor(feedbackStore);
   const { pastClues } = createClueIndex(store);
 
   const isPublished = async (date) =>
@@ -146,6 +153,15 @@ export function createHandler({
           ...queued.map((date) => ({ date, status: "queued" })),
         ].sort((a, b) => a.date.localeCompare(b.date));
         return json(200, { puzzles, firstOpenDate: firstOpenDate(now()) });
+      }
+
+      if (path === FEEDBACK || path.startsWith(`${FEEDBACK}/`)) {
+        const { status, body } = await feedbackEditor({
+          method,
+          path: path.slice(FEEDBACK.length),
+          query: event.queryStringParameters,
+        });
+        return json(status, body);
       }
 
       if (path === "/api/builder/clues" && method === "GET") {

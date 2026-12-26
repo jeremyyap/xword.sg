@@ -93,6 +93,7 @@ function setup({
   queue = {},
   now = "2027-01-10T05:00:00Z",
   words = "ABC;50\nKIASU;50\nCOLOR;30\n",
+  feedback = [],
 } = {}) {
   const buckets = { site: { ...site }, queue: { ...queue } };
   const invalidated = [];
@@ -118,6 +119,10 @@ function setup({
   };
   const handler = createHandler({
     store,
+    feedbackStore: {
+      list: async (date) => feedback.filter((a) => a.date === date),
+      remove: async () => {},
+    },
     verify: async (t) =>
       ({ admin: "auth0|admin", other: "auth0|other" })[t] ?? null,
     invalidate: async (paths) => invalidated.push(...paths),
@@ -126,8 +131,10 @@ function setup({
     now: () => new Date(now),
   });
   const call = async (method, path, body, token = "admin") => {
+    const url = new URL(path, "https://site");
     const res = await handler({
-      rawPath: path,
+      rawPath: url.pathname,
+      queryStringParameters: Object.fromEntries(url.searchParams),
       requestContext: { http: { method } },
       headers: token ? { "x-auth-token": token } : {},
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -537,4 +544,26 @@ test("past clues still work when the index is unreadable", async () => {
   const res = await call("GET", "/api/builder/clues");
   assert.deepEqual(res.body.clues.CAT, [{ date: "2027-01-08", clue: "Pet" }]);
   assert.equal(JSON.parse(buckets.queue["index/clues.json"]).version, 1);
+});
+
+test("only editors can see players' feedback", async () => {
+  const { call } = setup({
+    feedback: [
+      {
+        date: "2027-01-09",
+        id: "0b5c1a52-7f0e-4c55-9a53-5f7a4a0f1c11",
+        difficulty: "hard",
+        liked: true,
+        comment: "Shiok!",
+        hints: true,
+        seconds: 412,
+        updatedAt: "2027-01-09T01:00:00Z",
+      },
+    ],
+  });
+  const path = "/api/builder/feedback?from=2027-01-01&to=2027-01-10";
+  assert.equal((await call("GET", path, undefined, "other")).status, 403);
+  const { status, body } = await call("GET", path);
+  assert.equal(status, 200);
+  assert.equal(body.feedback[0].seconds, 412);
 });

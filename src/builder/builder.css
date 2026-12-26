@@ -581,6 +581,103 @@
   }
 }
 
+/* What players thought, under the schedule. */
+.results-heading {
+  margin: 28px 0 8px;
+}
+
+.easy {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+.right {
+  background: #c9c4b8;
+  color: #111111;
+}
+.hard {
+  background: var(--red);
+  color: var(--on-red);
+}
+
+.modal .results-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+
+  span span {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+  }
+}
+
+.results-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  text-align: left;
+
+  > li {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    align-items: start;
+    padding: 8px 0;
+    border-top: 2px solid var(--canvas);
+  }
+}
+
+.results-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-weight: 600;
+
+  svg {
+    vertical-align: -3px;
+  }
+}
+
+.results-bar {
+  display: flex;
+  flex: 1 1 150px;
+  gap: 2px;
+
+  span {
+    flex: 1 1 0;
+    min-width: 24px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+  }
+}
+
+.modal .results-solves {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.results-comments {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 6px 0;
+    border-top: 2px solid var(--canvas);
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* The right-hand side: tabs for the clue editor and fill help. Beside the
    grid it is exactly the grid's height, and its panel scrolls. */
 .builder-side {

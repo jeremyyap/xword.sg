@@ -1058,6 +1058,7 @@ export default function BuilderApp({
       )}
       {dialog === "schedule" && editor && (
         <ScheduleDialog
+          api={api}
           schedule={schedule}
           error={scheduleError}
           onOpenDate={async (date) => {

@@ -24,6 +24,7 @@ import Keyboard from "react-simple-keyboard";
 import "react-simple-keyboard/build/css/index.css";
 import useMediaQuery from "./useMediaQuery";
 import Modal from "./Modal";
+import Feedback from "./Feedback";
 import Header from "./Header";
 import type { CheckScope, RevealScope } from "./CheckMenu";
 import Archive from "./Archive";
@@ -404,6 +405,10 @@ export default function App({ ipuzData, setPuzzleDate, preview }: Props) {
             New puzzles are published at 8AM every day.
           </p>
           {didYouKnow}
+          <Feedback
+            date={title}
+            solve={{ hints: usedHints, seconds: stopwatch.getSeconds() }}
+          />
           <p>
             Join the{" "}
             <a href="https://t.me/xwordsg" target="_blank" rel="noreferrer">

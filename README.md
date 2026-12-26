@@ -39,6 +39,9 @@ Everything is in `terraform/`, on AWS in ap-southeast-1:
   `/api/*` to the saves Lambda.
 - **Saves Lambda** (`lambda_saves/`) checks the Auth0 token and reads or
   writes the player's progress in **DynamoDB**.
+- **Feedback Lambda** (`lambda_saves/feedback.mjs`) saves what players thought
+  of a puzzle, without a login, in its own DynamoDB table. Editors see it in
+  the builder's Schedule. In development nothing is sent.
 - **Publish Lambda** (`lambda_publish_crossword/`) runs daily at 8am SGT.
   It copies that day's puzzle from the queue bucket into the site,
   refreshes `latest.json` and posts to Telegram.

@@ -1,8 +1,10 @@
-// The builder API's Lambda entry point: wires app.mjs to S3, CloudFront and
-// Auth0. The Auth0 access token comes in X-Auth-Token, because CloudFront
+// The builder API's Lambda entry point: wires app.mjs to S3, DynamoDB,
+// CloudFront and Auth0. The Auth0 access token comes in X-Auth-Token, because CloudFront
 // uses Authorization to sign its request to the function URL.
 
 import { createVerifier, list } from "@jeremyyap/shared/lambda/auth";
+import { createFeedbackStore } from "@jeremyyap/shared/lambda/feedbackStore";
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { S3Client } from "@aws-sdk/client-s3";
 import {
   CloudFrontClient,
@@ -17,6 +19,7 @@ const {
   QUEUE_BUCKET,
   SITE_BUCKET,
   SITE_DOMAIN,
+  FEEDBACK_TABLE,
   AUDIENCE,
   TOKEN_ISSUER,
   JWKS_URI,
@@ -28,6 +31,11 @@ const cloudfront = new CloudFrontClient({});
 const buckets = { queue: QUEUE_BUCKET, site: SITE_BUCKET };
 
 const store = createS3Store(s3, buckets);
+
+const feedbackStore = createFeedbackStore(
+  new DynamoDBClient({}),
+  FEEDBACK_TABLE,
+);
 
 const wordlist = createS3WordList(s3, QUEUE_BUCKET);
 
@@ -68,6 +76,7 @@ async function invalidate(paths) {
 
 export const handler = createHandler({
   store,
+  feedbackStore,
   verify,
   invalidate,
   wordlist,
