@@ -97,8 +97,8 @@ button {
   gap: 14px;
   height: 104px;
   margin-bottom: 38px;
-  /* The player sets the day's tiles, and a colour to go with them for the
-     sign (lambda_cryptic/tiles.mjs). */
+  /* The player sets the day's tiles, and colours to go with them for the
+     sign and buttons (lambda_cryptic/tiles.mjs). */
   background: url("/tiles/blossom.svg") center top;
 
   @media (max-height: 720px) {
@@ -138,17 +138,17 @@ button {
   color: #fbfaf6;
 }
 
-.header[data-label="yellow"] .sign {
-  background: var(--yellow);
-  color: #111111;
-}
-
-.header[data-label="blue"] {
-  .sign {
+.sign,
+.round-button {
+  &[data-colour="red"] {
+    background: var(--red);
+  }
+  &[data-colour="blue"] {
     background: var(--blue);
   }
-  .round-button {
-    background: var(--red);
+  &[data-colour="yellow"] {
+    background: var(--yellow);
+    color: #111111;
   }
 }
 

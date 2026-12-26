@@ -2,7 +2,11 @@ import { IconCalendarEvent, IconQuestionMark } from "@tabler/icons-react";
 import { format, parseISO } from "date-fns";
 import { useEffect, useState } from "react";
 import type { Clue } from "../../lambda_cryptic/clue.mjs";
-import { labelColour, tilePath } from "../../lambda_cryptic/tiles.mjs";
+import {
+  buttonColour,
+  signColour,
+  tilePath,
+} from "../../lambda_cryptic/tiles.mjs";
 import Modal from "../Modal";
 import Archive from "./Archive";
 import Game from "./Game";
@@ -62,21 +66,24 @@ export default function Player() {
     <>
       <header
         className="header"
-        data-label={labelColour(tileDate)}
         style={{ backgroundImage: `url("/${tilePath(tileDate)}")` }}
       >
         <button
           type="button"
           className="round-button"
+          data-colour={buttonColour(tileDate)}
           aria-label="How to play"
           onClick={() => setDialog("help")}
         >
           <IconQuestionMark size={24} />
         </button>
-        <h1 className="sign">Cryptic SG</h1>
+        <h1 className="sign" data-colour={signColour(tileDate)}>
+          Cryptic SG
+        </h1>
         <button
           type="button"
           className="round-button"
+          data-colour={buttonColour(tileDate)}
           aria-label="Past clues"
           onClick={() => setDialog("archive")}
         >
