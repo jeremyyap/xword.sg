@@ -26,6 +26,8 @@ const {
 const s3 = new S3Client({});
 const cloudfront = new CloudFrontClient({});
 const jwks = createRemoteJWKSet(new URL(JWKS_URI));
+// Comma-separated: one tenant, reached through more than one domain.
+const issuers = TOKEN_ISSUER.split(",");
 const buckets = { queue: QUEUE_BUCKET, site: SITE_BUCKET };
 
 const store = createS3Store(s3, buckets);
@@ -35,7 +37,7 @@ const wordlist = createS3WordList(s3, QUEUE_BUCKET);
 async function verify(token) {
   try {
     const { payload } = await jwtVerify(token, jwks, {
-      issuer: TOKEN_ISSUER,
+      issuer: issuers,
       audience: AUDIENCE,
       algorithms: ["RS256"],
     });

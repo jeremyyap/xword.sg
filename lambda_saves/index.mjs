@@ -18,6 +18,8 @@ const { TABLE_NAME, AUDIENCE, TOKEN_ISSUER, JWKS_URI } = process.env;
 const MAX_STATE_BYTES = 16 * 1024;
 
 const jwks = createRemoteJWKSet(new URL(JWKS_URI));
+// Comma-separated: one tenant, reached through more than one domain.
+const issuers = TOKEN_ISSUER.split(",");
 const db = new DynamoDBClient({});
 
 const json = (statusCode, body) => ({
@@ -31,7 +33,7 @@ async function userIdFrom(headers) {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, jwks, {
-      issuer: TOKEN_ISSUER,
+      issuer: issuers,
       audience: AUDIENCE,
       algorithms: ["RS256"],
     });
