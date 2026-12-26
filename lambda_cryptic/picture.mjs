@@ -15,13 +15,18 @@ const LABEL = { width: 442, height: 110, overlap: 58, size: 60 };
 const LINE_HEIGHT = 1.22;
 // The clue is as big as it can be within these.
 const MAX_SIZE = 88;
+const TWO_LINE_SIZE = 74;
 const MIN_SIZE = 24;
 const MAX_TEXT_HEIGHT = 330;
 // The answer's length, next to the clue's size.
 const SMALL = 0.72;
 
 // The colours are from src/cryptic/cryptic.css.
-const RED = "#d7261e";
+const LABELS = {
+  red: { fill: "#d7261e", text: "#fbfaf6" },
+  blue: { fill: "#1f4e9c", text: "#fbfaf6" },
+  yellow: { fill: "#f6c90e", text: "#111111" },
+};
 const WHITE = "#fbfaf6";
 const CANVAS = "#ece8df";
 const INK = "#111111";
@@ -82,8 +87,12 @@ export function breakLines(widths, space, max) {
   return best;
 }
 
-/** Draws a clue's picture as a PNG. tile is the day's tile, as SVG. */
-export async function drawPicture(clue, tile) {
+/**
+ * Draws a clue's picture as a PNG. tile is the day's tile, as SVG, and
+ * labelColour goes with it (tiles.mjs).
+ */
+export async function drawPicture(clue, tile, labelColour) {
+  const label = LABELS[labelColour];
   const fontBuffers = await load();
   const options = {
     font: { fontBuffers, defaultFontFamily: "Caprasimo" },
@@ -106,20 +115,22 @@ export async function drawPicture(clue, tile) {
   widths[widths.length - 1] += space + lengthWidth;
 
   const inside = SIGN.width - 2 * (SIGN.border + SIGN.side);
-  let size = MAX_SIZE + 2;
-  let lines;
-  do {
-    size -= 2;
-    const scale = size / 100;
-    lines = breakLines(
-      widths.map((w) => w * scale),
-      space * scale,
+  const linesAt = (size) =>
+    breakLines(
+      widths.map((width) => (width * size) / 100),
+      (space * size) / 100,
       inside,
     );
-  } while (
-    size > MIN_SIZE &&
-    (!lines || lines.length * size * LINE_HEIGHT > MAX_TEXT_HEIGHT)
-  );
+  // Two lines look best, if that doesn't make the clue much smaller.
+  let size = MAX_SIZE;
+  while (size > TWO_LINE_SIZE && !(linesAt(size)?.length <= 2)) size -= 2;
+  if (!(linesAt(size)?.length <= 2)) {
+    size = MAX_SIZE;
+    const fits = (lines) =>
+      lines && lines.length * size * LINE_HEIGHT <= MAX_TEXT_HEIGHT;
+    while (size > MIN_SIZE && !fits(linesAt(size))) size -= 2;
+  }
+  let lines = linesAt(size);
   lines ??= [words.map((_, i) => i)];
 
   const textHeight = lines.length * size * LINE_HEIGHT;
@@ -161,9 +172,9 @@ export async function drawPicture(clue, tile) {
         LABEL.width - SIGN.border,
         LABEL.height - SIGN.border,
         (LABEL.height - SIGN.border) / 2,
-        `fill="${RED}" stroke="${WHITE}" stroke-width="${SIGN.border}"`,
+        `fill="${label.fill}" stroke="${WHITE}" stroke-width="${SIGN.border}"`,
       ),
-      `<text x="${middle}" y="${labelTop + LABEL.height / 2 + LABEL.size * 0.32}" font-size="${LABEL.size}" fill="${WHITE}" text-anchor="middle">Cryptic SG</text>`,
+      `<text x="${middle}" y="${labelTop + LABEL.height / 2 + LABEL.size * 0.32}" font-size="${LABEL.size}" fill="${label.text}" text-anchor="middle">Cryptic SG</text>`,
       `<g fill="${INK}">${text.join("")}</g>`,
     ].join(""),
     defs,

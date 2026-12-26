@@ -1,15 +1,18 @@
-// The floor tiles, in public-cryptic/tiles/: one for each day of the week,
-// from Sunday. Shared by the player and the share pictures.
+// The floor tiles, in public-cryptic/tiles/, one for each day of the week,
+// from Sunday. Shared by the player and the share pictures, whose label is in
+// a colour that stands out from the tile's main one.
 const TILES = [
-  "blossom",
-  "star",
-  "flower",
-  "clover",
-  "daisy",
-  "leaves",
-  "rings",
+  { name: "blossom", label: "yellow" },
+  { name: "star", label: "red" },
+  { name: "flower", label: "blue" },
+  { name: "clover", label: "red" },
+  { name: "daisy", label: "blue" },
+  { name: "leaves", label: "yellow" },
+  { name: "rings", label: "blue" },
 ];
 
-// The path of the tile for a clue's date (yyyy-MM-dd).
-export const tilePath = (date) =>
-  `tiles/${TILES[new Date(date).getUTCDay()]}.svg`;
+// The tile for a clue's date (yyyy-MM-dd).
+const tileFor = (date) => TILES[new Date(date).getUTCDay()];
+
+export const tilePath = (date) => `tiles/${tileFor(date).name}.svg`;
+export const labelColour = (date) => tileFor(date).label;
