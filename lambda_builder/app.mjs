@@ -13,7 +13,7 @@
 //   POST   /api/builder/wordlist/restore      <- { versionId } -> { updatedAt, count }
 //
 // "published" puzzles are live on the site; "queued" ones wait in the queue
-// bucket for the publish Lambda (10am Singapore time on their date). Saving
+// bucket for the publish Lambda (8am Singapore time on their date). Saving
 // a published puzzle updates the live copy, the queue copy, latest.json if
 // it's the newest, and clears them from CloudFront's cache. Saves overwrite:
 // there are no backups.
@@ -35,8 +35,6 @@ import { checkChanges, parseWordList, saveChanges } from "./wordlist.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const DATE = String.raw`\d{4}-\d{2}-\d{2}`;
-// Puzzles publish at 10:00 in Singapore (UTC+8), i.e. 02:00 UTC.
-const PUBLISH_HOUR_UTC = 2;
 
 const key = (date) => `crosswords/${date}.json`;
 const LATEST = "crosswords/latest.json";
@@ -52,13 +50,12 @@ const isRealDate = (date) => {
   return !isNaN(d) && d.toISOString().slice(0, 10) === date;
 };
 
-// The first date still waiting to be published: today until 10am in
-// Singapore, tomorrow after.
+// The first date still waiting to be published. Puzzles publish at 8am in
+// Singapore (UTC+8), which is midnight UTC, so it's tomorrow's date in UTC.
 export function firstOpenDate(now) {
-  const shifted = new Date(now.getTime() - PUBLISH_HOUR_UTC * 3600 * 1000);
-  // After 02:00 UTC today has been published, so the next is tomorrow.
-  shifted.setUTCDate(shifted.getUTCDate() + 1);
-  return shifted.toISOString().slice(0, 10);
+  const date = new Date(now);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
 }
 
 function readJson(event) {

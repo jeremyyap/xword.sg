@@ -1,6 +1,12 @@
 import classNames from "classnames";
 import { useEffect, useRef } from "react";
-import { type Draft, type Numbering, type Slot, slotPattern } from "./model";
+import {
+  type Draft,
+  MAX_EXPLANATION_LENGTH,
+  type Numbering,
+  type Slot,
+  slotPattern,
+} from "./model";
 
 type Props = {
   draft: Draft;
@@ -9,6 +15,7 @@ type Props = {
   crossingSlot: Slot | null;
   onSelectSlot: (slot: Slot) => void;
   onClueChange: (key: string, text: string) => void;
+  onExplanationChange: (text: string) => void;
 };
 
 export default function CluePanel({
@@ -18,6 +25,7 @@ export default function CluePanel({
   crossingSlot,
   onSelectSlot,
   onClueChange,
+  onExplanationChange,
 }: Props) {
   return (
     <section className="clue-panel" aria-label="Clues">
@@ -34,11 +42,25 @@ export default function CluePanel({
           onClueChange={onClueChange}
         />
       ))}
+      <label className="explanation-edit">
+        <span>Did you know? (optional, shown after solving)</span>
+        <textarea
+          rows={3}
+          maxLength={MAX_EXPLANATION_LENGTH}
+          value={draft.explanation ?? ""}
+          onChange={(e) => onExplanationChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      </label>
     </section>
   );
 }
 
-type ColumnProps = Omit<Props, "numbering"> & {
+type ColumnProps = Omit<Props, "numbering" | "onExplanationChange"> & {
   title: string;
   className: string;
   slots: Slot[];

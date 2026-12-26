@@ -324,6 +324,13 @@ export default function App({ ipuzData, setPuzzleDate, preview }: Props) {
     }
   }, [ipuzData, stopwatch, hintsText]);
 
+  const explanation = ipuzData.explanation?.trim();
+  const didYouKnow = explanation && (
+    <p className="did-you-know">
+      <strong>Did you know?</strong> {explanation}
+    </p>
+  );
+
   return (
     <>
       <main className="board">
@@ -372,6 +379,7 @@ export default function App({ ipuzData, setPuzzleDate, preview }: Props) {
       {isCompleteModalOpen && preview && (
         <Modal onHide={() => setIsCompleteModalDismissed(true)}>
           <p>Solved! This is a preview, so nothing was saved.</p>
+          {didYouKnow}
           <p>
             <button
               type="button"
@@ -393,8 +401,9 @@ export default function App({ ipuzData, setPuzzleDate, preview }: Props) {
                 {hintsText}.{" "}
               </>
             )}
-            New puzzles are published at 10AM every day.
+            New puzzles are published at 8AM every day.
           </p>
+          {didYouKnow}
           <p>
             Join the{" "}
             <a href="https://t.me/xwordsg" target="_blank" rel="noreferrer">

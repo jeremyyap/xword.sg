@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-cryptic
 *.local
 
 # Editor directories and files
@@ -30,4 +31,5 @@ terraform.tfstate.backup
 *.zip
 
 public/crosswords/*
+public-cryptic/cryptics/
 __pycache__/

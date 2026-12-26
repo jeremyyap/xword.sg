@@ -139,9 +139,9 @@ function setup({
 
 const k = (d) => `crosswords/${d}.json`;
 
-test("the publish cut-off is 10am Singapore time", () => {
-  assert.equal(firstOpenDate(new Date("2027-01-10T01:59:00Z")), "2027-01-10");
-  assert.equal(firstOpenDate(new Date("2027-01-10T02:00:00Z")), "2027-01-11");
+test("the publish cut-off is 8am Singapore time", () => {
+  assert.equal(firstOpenDate(new Date("2027-01-09T23:59:00Z")), "2027-01-10");
+  assert.equal(firstOpenDate(new Date("2027-01-10T00:00:00Z")), "2027-01-11");
   assert.equal(firstOpenDate(new Date("2027-01-10T20:00:00Z")), "2027-01-11");
 });
 
@@ -349,6 +349,14 @@ test("the validator accepts the shape the builder exports", () => {
     validatePuzzle(misnumbered, "2027-01-11").join(" "),
     /numbers are wrong/,
   );
+});
+
+test("the explanation is optional, but must be short text", () => {
+  const errors = (explanation) =>
+    validatePuzzle({ ...puzzle("2027-01-11"), explanation }, "2027-01-11");
+  assert.deepEqual(errors("Cats sleep a lot."), []);
+  assert.match(errors("x".repeat(301)).join(" "), /too long/);
+  assert.match(errors(["Cats"]).join(" "), /isn't text/);
 });
 
 test("hands out a signed link to the word list", async () => {

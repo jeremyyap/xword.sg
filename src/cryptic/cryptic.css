@@ -1,0 +1,476 @@
+/*
+ * Cryptic SG: Xword SG's colours in a kopitiam. Patterned floor tiles, an
+ * enamel sign, raised letter tiles and a cup of kopi for each hint. Yellow
+ * is always the definition, blue the indicators and red the revealed letter.
+ */
+
+:root {
+  --ink: #111111;
+  --canvas: #ece8df;
+  --paper: #fbfaf6;
+  --muted: #6b6760;
+  --red: #d7261e;
+  --yellow: #f6c90e;
+  --blue: #1f4e9c;
+  /* On the page's own background. */
+  --red-text: var(--red);
+  --blue-text: var(--blue);
+  --mark: var(--yellow);
+  --shade: rgb(17 17 17 / 0.12);
+  --display: "Caprasimo", Georgia, serif;
+
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--canvas);
+  font-family: "Figtree Variable", system-ui, sans-serif;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #161616;
+    --paper: #2a2a2d;
+    --muted: #a9a49a;
+    --red-text: #e8776c;
+    --blue-text: #92b4ec;
+    --mark: #7d6412;
+    --shade: rgb(0 0 0 / 0.5);
+
+    color-scheme: dark;
+    color: #f1ede4;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 400;
+}
+
+button {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 3px solid var(--blue-text);
+    outline-offset: 3px;
+  }
+}
+
+.quiet {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* The floor tiles, with the sign hanging over their edge. */
+.header {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  height: 104px;
+  margin-bottom: 38px;
+  /* The player sets the day's tiles, and colours to go with them for the
+     sign and buttons (lambda_cryptic/tiles.mjs). */
+  background: url("/tiles/blossom.svg") center top;
+
+  @media (max-height: 720px) {
+    height: 52px;
+  }
+  @media (prefers-color-scheme: dark) {
+    background-blend-mode: multiply;
+    background-color: #8a8780;
+  }
+}
+
+.sign,
+.round-button {
+  border: 4px solid #fbfaf6;
+  box-shadow: 0 3px 0 var(--shade);
+  transform: translateY(50%);
+}
+
+.sign {
+  padding: 7px 24px 10px;
+  border-radius: 40px;
+  background: var(--red);
+  color: #fbfaf6;
+  font-size: 28px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.round-button {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-bottom: 5px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fbfaf6;
+}
+
+.sign,
+.round-button {
+  &[data-colour="red"] {
+    background: var(--red);
+  }
+  &[data-colour="blue"] {
+    background: var(--blue);
+  }
+  &[data-colour="yellow"] {
+    background: var(--yellow);
+    color: #111111;
+  }
+}
+
+.game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 20px 32px;
+  text-align: center;
+
+  /* Room for the on-screen keyboard. */
+  &:has(.react-simple-keyboard) {
+    padding-bottom: calc(190px + env(safe-area-inset-bottom));
+  }
+}
+
+.date {
+  margin-bottom: 10px;
+}
+
+.clue {
+  font: 400 clamp(26px, 8vw, 40px) / 1.24 var(--display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+
+  mark {
+    background: none;
+    color: inherit;
+  }
+  .definition {
+    background: linear-gradient(var(--mark), var(--mark)) 0 88% / 100% 36%
+      no-repeat;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .indicator {
+    color: var(--blue-text);
+    text-decoration: underline dotted 3px;
+    text-underline-offset: 6px;
+  }
+}
+
+.enumeration {
+  color: var(--muted);
+  font:
+    600 0.6em "Figtree Variable",
+    sans-serif;
+  white-space: nowrap;
+}
+
+/* The answer. Tiles shrink so that the longest word fits. */
+.answer {
+  --gap: 6px;
+  --size: min(
+    52px,
+    (100vw - 32px - (var(--longest) - 1) * var(--gap)) / var(--longest)
+  );
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px calc(var(--size) / 2);
+  margin: 24px -10px 22px;
+
+  @media (max-width: 480px) {
+    --gap: 4px;
+  }
+}
+
+.answer-word {
+  display: flex;
+  gap: var(--gap);
+}
+
+.answer-hyphen {
+  width: var(--size);
+  font: calc(var(--size) * 0.6) / calc(var(--size) * 1.2) var(--display);
+}
+
+.tile {
+  width: var(--size);
+  height: calc(var(--size) * 1.2);
+  border-radius: calc(var(--size) / 5);
+  background: var(--paper);
+  box-shadow:
+    0 5px 0 var(--blue),
+    0 8px 10px var(--shade);
+  font: calc(var(--size) * 0.6) / 1 var(--display);
+
+  &.revealed {
+    color: var(--red-text);
+  }
+  &.selected {
+    background: var(--yellow);
+    color: #111111;
+  }
+  &.selected.revealed {
+    color: #a3140d;
+  }
+}
+
+.wrong .answer {
+  animation: shake 0.35s;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-7px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+  75% {
+    transform: translateX(-4px);
+  }
+}
+
+.main-button {
+  padding: 9px 30px 10px;
+  border-radius: 30px;
+  background: var(--red);
+  color: #fbfaf6;
+  box-shadow: 0 3px 0 var(--shade);
+  font-size: 18px;
+  font-weight: 700;
+
+  &:disabled {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--muted);
+    color: var(--muted);
+  }
+}
+
+.message {
+  display: grid;
+  place-items: center;
+  min-height: 58px;
+  padding: 5px 0;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.hints {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.hint {
+  --colour: var(--yellow);
+
+  flex: 0 1 106px;
+  padding: 6px 0;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+
+  &.hint-blue {
+    --colour: var(--blue);
+  }
+  &.hint-red {
+    --colour: var(--red);
+  }
+  &[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 3px var(--red-text);
+  }
+  &:disabled {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  svg {
+    display: block;
+    margin: 0 auto 4px;
+  }
+  .saucer,
+  .cup {
+    fill: #fbfaf6;
+  }
+  .rim {
+    fill: #d8d2c5;
+  }
+  .kopi {
+    fill: #111111;
+  }
+  .band {
+    fill: var(--colour);
+  }
+  .handle {
+    fill: none;
+    stroke: var(--colour);
+    stroke-width: 5px;
+  }
+}
+
+.solved {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin-top: 6px;
+
+  h2 {
+    font-size: 26px;
+  }
+  .explanation {
+    max-width: 30em;
+    font-size: 18px;
+    white-space: pre-line;
+  }
+}
+
+.modal {
+  width: min(92vw, 460px);
+  max-height: 86dvh;
+  padding: 30px 26px 26px;
+  border: 5px solid var(--blue);
+  border-radius: 24px;
+  background: var(--paper);
+  color: inherit;
+
+  &:focus {
+    outline: none;
+  }
+  &::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+  h2 {
+    margin-bottom: 12px;
+    font-size: 26px;
+    line-height: 1.2;
+  }
+}
+
+.close-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.help {
+  p,
+  ul {
+    margin: 0 0 12px;
+  }
+  ul {
+    padding-left: 1.2em;
+  }
+}
+
+.archive {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-weight: 600;
+
+    &:hover {
+      background: var(--canvas);
+    }
+    &[aria-current="true"] {
+      background: var(--yellow);
+      color: #111111;
+
+      .quiet {
+        color: inherit;
+      }
+    }
+  }
+}
+
+/* The on-screen keyboard for touch screens, along the bottom edge. */
+.hg-theme-default.react-simple-keyboard {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 5px calc(10px + env(safe-area-inset-bottom));
+  border-radius: 0;
+  background: var(--canvas);
+  font-family: inherit;
+
+  .hg-row {
+    gap: 5px;
+  }
+  .hg-row:not(:last-child) {
+    margin-bottom: 7px;
+  }
+  .hg-button {
+    height: 46px;
+    margin: 0 !important;
+    border: none;
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: 0 2px 0 var(--shade);
+    color: inherit;
+    font-size: 18px;
+    font-weight: 600;
+
+    &.hg-activeButton {
+      background: var(--yellow);
+      color: #111111;
+    }
+  }
+}
