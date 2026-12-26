@@ -1,7 +1,7 @@
 # Login settings
 
 Players log in with Google, through Auth0. `terraform/auth0.tf` manages the
-Auth0 application and API. The settings below are made by hand, so check them
+Auth0 applications and API. The settings below are made by hand, so check them
 here if login breaks or needs setting up again.
 
 ## Google
@@ -32,4 +32,7 @@ In the [Auth0 dashboard](https://manage.auth0.com/):
 - **Authentication > Social > Google:** the client ID and secret from the
   Google client above. Auth0's shared developer keys don't work with a custom
   domain. Never put the secret in this repo or in Terraform.
-- **Applications > Xword SG > Connections:** Google on, Facebook off.
+- **Applications > Xword SG > Connections:** Google on, Facebook off. The same
+  for **Cryptic SG**.
+- **Settings > General > Friendly Name:** jeremyy.dev. The login page shows it
+  in "Log in to jeremyy.dev to continue to Xword SG."
