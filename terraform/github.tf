@@ -6,13 +6,16 @@
 #   - deploy: can change everything this Terraform manages, but only for jobs
 #     in the "production" environment, which waits for Jeremy's approval.
 
-variable "github_repo" {
-  description = "The GitHub repository allowed to deploy, as owner/name."
-  type        = string
-  default     = "jeremyyap/xword.sg"
-}
-
 locals {
+  # The repository allowed to deploy, as GitHub's tokens name it. Renaming
+  # xword.sg to xword-sg also moves it to GitHub's newer format, which adds the
+  # owner's and the repository's IDs. Both are accepted so that deploys keep
+  # working through the rename; drop the first one afterwards.
+  github_subjects = [
+    "repo:jeremyyap/xword.sg",
+    "repo:jeremyyap@4056819/xword-sg@695577588",
+  ]
+
   state_bucket = "terraform.jeremyy.dev"
   state_key    = "xword/terraform.tfstate"
 }
@@ -39,10 +42,10 @@ data "aws_iam_policy_document" "github_plan_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values = [
-        "repo:${var.github_repo}:pull_request",
-        "repo:${var.github_repo}:ref:refs/heads/main",
-      ]
+      values = flatten([
+        for repo in local.github_subjects :
+        ["${repo}:pull_request", "${repo}:ref:refs/heads/main"]
+      ])
     }
   }
 }
@@ -87,7 +90,7 @@ data "aws_iam_policy_document" "github_deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:environment:production"]
+      values   = [for repo in local.github_subjects : "${repo}:environment:production"]
     }
   }
 }
