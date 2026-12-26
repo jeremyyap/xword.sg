@@ -2,7 +2,7 @@
 
 Daily crosswords with a local twist, at https://xword.jeremyy.dev.
 
-A React app that shows one puzzle per day, published at 10am Singapore
+A React app that shows one puzzle per day, published at 8am Singapore
 time, and times the solve. Progress is kept in the browser and, for
 logged-in players, synced to the server every 30 seconds so it follows
 them across devices.
@@ -39,7 +39,7 @@ Everything is in `terraform/`, on AWS in ap-southeast-1:
   `/api/*` to the saves Lambda.
 - **Saves Lambda** (`lambda_saves/`) checks the Auth0 token and reads or
   writes the player's progress in **DynamoDB**.
-- **Publish Lambda** (`lambda_publish_crossword/`) runs daily at 10am SGT.
+- **Publish Lambda** (`lambda_publish_crossword/`) runs daily at 8am SGT.
   It copies that day's puzzle from the queue bucket into the site,
   refreshes `latest.json` and posts to Telegram.
 - **Auth0** handles login; its application settings are in
@@ -183,7 +183,7 @@ builds leave that out.
 ## Publishing puzzles
 
 Upload each puzzle, in [ipuz](https://www.ipuz.org) format, to the queue
-bucket as `crosswords/YYYY-MM-DD.json`. It goes live at 10am on that date.
+bucket as `crosswords/YYYY-MM-DD.json`. It goes live at 8am on that date.
 
 ## Cryptic SG
 

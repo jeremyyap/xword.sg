@@ -1,8 +1,8 @@
 # --- Cryptic SG ----------------------------------------------------------------
 # A cryptic clue a day at cryptic.jeremyy.dev: a site bucket behind its own
 # CloudFront distribution, the editor API at /api/editor/*, and a publisher
-# that runs at 8am. Clues wait in the shared queue
-# bucket under cryptics/. Both functions are in lambda_cryptic/.
+# that runs at 8am. Clues wait in the shared queue bucket under cryptics/.
+# Both functions are in lambda_cryptic/.
 #
 # DNS is in Cloudflare (jeremyyap/jeremyyap.github.io, terraform/), with no
 # hosted zone here, as each one costs $0.50 a month. So the domain takes two
@@ -351,7 +351,7 @@ resource "aws_lambda_permission" "cryptic_editor_invoke" {
   invoked_via_function_url = true
 }
 
-# The publisher.
+# The publisher, run by the same daily rule as the crossword's.
 resource "aws_lambda_function" "cryptic_publish" {
   function_name    = "cryptic_publish"
   filename         = data.archive_file.lambda_cryptic.output_path
@@ -375,14 +375,8 @@ resource "aws_lambda_function" "cryptic_publish" {
   depends_on = [aws_cloudwatch_log_group.cryptic]
 }
 
-resource "aws_cloudwatch_event_rule" "cryptic_publish" {
-  name                = "cryptic-publish"
-  description         = "Fires every day at 8 AM in Singapore"
-  schedule_expression = "cron(0 0 * * ? *)"
-}
-
 resource "aws_cloudwatch_event_target" "cryptic_publish" {
-  rule = aws_cloudwatch_event_rule.cryptic_publish.name
+  rule = aws_cloudwatch_event_rule.publish_daily.name
   arn  = aws_lambda_function.cryptic_publish.arn
 }
 
@@ -391,5 +385,5 @@ resource "aws_lambda_permission" "cryptic_publish" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.cryptic_publish.function_name
   principal     = "events.amazonaws.com"
-  source_arn    = aws_cloudwatch_event_rule.cryptic_publish.arn
+  source_arn    = aws_cloudwatch_event_rule.publish_daily.arn
 }

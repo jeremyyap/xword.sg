@@ -31,7 +31,7 @@ resource "aws_iam_user_policy" "claude_read" {
         ]
       },
       {
-        # Queued puzzles go live at 10am on their date. The bucket keeps
+        # Queued puzzles go live at 8am on their date. The bucket keeps
         # overwritten ones for 30 days.
         Effect   = "Allow"
         Action   = "s3:PutObject"

@@ -393,7 +393,7 @@ export default function App({ ipuzData, setPuzzleDate, preview }: Props) {
                 {hintsText}.{" "}
               </>
             )}
-            New puzzles are published at 10AM every day.
+            New puzzles are published at 8AM every day.
           </p>
           <p>
             Join the{" "}

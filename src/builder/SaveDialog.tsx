@@ -75,7 +75,7 @@ export default function SaveDialog({
       heading = `Queue for ${humanDate(plan.date)}`;
       detail = plan.replacesQueued
         ? `This replaces the puzzle already queued for ${humanDate(plan.date)}. There's no undo.`
-        : "It goes live at 10am Singapore time that day.";
+        : "It goes live at 8am Singapore time that day.";
       action = plan.replacesQueued ? "Replace queued puzzle" : "Queue it";
       break;
   }
