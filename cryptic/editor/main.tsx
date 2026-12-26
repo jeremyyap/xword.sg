@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Auth0Provider } from "@auth0/auth0-react";
-import { AUTH0_AUDIENCE } from "../../src/config";
+import { AUTH0_AUDIENCE, AUTH0_DOMAIN } from "../../src/config";
 import Access from "../../src/cryptic/editor/Access";
 import "@fontsource/caprasimo";
 import "@fontsource-variable/figtree";
@@ -12,7 +12,7 @@ import "../../src/cryptic/editor/editor.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Auth0Provider
-      domain="dev-wzadxrbi8nvn8iuk.us.auth0.com"
+      domain={AUTH0_DOMAIN}
       clientId="Dk9lHROKspMALCwC2yQuXq6ghQLoJxyQ"
       authorizationParams={{
         audience: AUTH0_AUDIENCE,
