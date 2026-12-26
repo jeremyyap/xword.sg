@@ -28,7 +28,6 @@ runs:
           package-lock.json
           lambda_saves/package-lock.json
           lambda_builder/package-lock.json
-          lambda_cryptic/package-lock.json
 
     - name: Install, lint and build the site
       shell: bash
@@ -38,14 +37,12 @@ runs:
         npm run lint
         npm run build
 
-    - name: Install the Lambdas' packages and test the editors' APIs
+    - name: Install the Lambdas' packages and test the builder's API
       shell: bash
       run: |
         npm ci --omit=dev --prefix lambda_saves
         npm ci --omit=dev --prefix lambda_builder
         npm test --prefix lambda_builder
-        npm ci --omit=dev --prefix lambda_cryptic
-        npm test --prefix lambda_cryptic
 
     - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
       with:

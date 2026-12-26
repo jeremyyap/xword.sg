@@ -1,9 +1,6 @@
 dist
-dist-cryptic
 public/crosswords
-public-cryptic/cryptics
 terraform
 lambda_publish_crossword
 package-lock.json
 lambda_saves/package-lock.json
-lambda_cryptic/package-lock.json

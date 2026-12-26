@@ -86,7 +86,7 @@ resource "aws_iam_role_policy_attachment" "publisher_s3_bucket_access" {
   policy_arn = aws_iam_policy.publisher_s3_bucket_access.arn
 }
 
-# 8am in Singapore is midnight UTC. Cryptic SG's publisher runs on it too.
+# 8am in Singapore is midnight UTC.
 resource "aws_cloudwatch_event_rule" "publish_daily" {
   name                = "publish-daily"
   description         = "Fires every day at 8 AM in Singapore"

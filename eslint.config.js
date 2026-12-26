@@ -8,7 +8,6 @@ import tseslint from "typescript-eslint";
 export default defineConfig([
   globalIgnores([
     "dist",
-    "dist-cryptic",
     "lambda_saves",
     "lambda_publish_crossword",
     "terraform",
