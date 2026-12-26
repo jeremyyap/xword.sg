@@ -5,7 +5,7 @@
 import { clueWords, enumeration } from "./clue.mjs";
 import { drawPicture } from "./picture.mjs";
 import { key } from "./schedule.mjs";
-import { labelColour, tilePath } from "./tiles.mjs";
+import { signColour, tilePath } from "./tiles.mjs";
 
 const PATH = /^\/(\d{4}-\d{2}-\d{2})(\.png)?$/;
 
@@ -71,7 +71,7 @@ export function createPageHandler({ store, siteUrl }) {
       const picture = await drawPicture(
         clue,
         await store.get("site", tilePath(date)),
-        labelColour(date),
+        signColour(date),
       );
       const body = Buffer.from(picture).toString("base64");
       return reply(200, "image/png", body, 3600, true);
