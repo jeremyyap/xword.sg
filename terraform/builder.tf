@@ -126,8 +126,8 @@ resource "aws_lambda_function" "builder" {
       # so the function finds it by its domain instead.
       SITE_DOMAIN  = var.domain
       AUDIENCE     = auth0_resource_server.api_xword_sg.identifier
-      JWKS_URI     = "https://dev-wzadxrbi8nvn8iuk.us.auth0.com/.well-known/jwks.json"
-      TOKEN_ISSUER = "https://dev-wzadxrbi8nvn8iuk.us.auth0.com/"
+      JWKS_URI     = "https://${local.auth0_tenant_domain}/.well-known/jwks.json"
+      TOKEN_ISSUER = join(",", local.auth0_issuers)
       ADMINS       = var.BUILDER_ADMINS
     }
   }

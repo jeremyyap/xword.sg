@@ -1,5 +1,15 @@
 provider "auth0" {}
 
+locals {
+  auth0_tenant_domain = "dev-wzadxrbi8nvn8iuk.us.auth0.com"
+  # Tokens name the domain the player logged in through. Pages opened before
+  # the move to login.jeremyy.dev still use the tenant's own domain.
+  auth0_issuers = [
+    "https://login.jeremyy.dev/",
+    "https://${local.auth0_tenant_domain}/",
+  ]
+}
+
 resource "auth0_client" "xword_sg" {
   name                 = "Xword SG"
   app_type             = "spa"

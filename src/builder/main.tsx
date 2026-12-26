@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { Auth0Provider } from "@auth0/auth0-react";
 import Access from "./Access";
-import { AUTH0_AUDIENCE } from "../config";
+import { AUTH0_AUDIENCE, AUTH0_DOMAIN } from "../config";
 import "@fontsource-variable/space-grotesk";
 import "../index.css";
 import "./builder.css";
@@ -11,7 +11,7 @@ import "./builder.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Auth0Provider
-      domain="dev-wzadxrbi8nvn8iuk.us.auth0.com"
+      domain={AUTH0_DOMAIN}
       clientId="Dk9lHROKspMALCwC2yQuXq6ghQLoJxyQ"
       authorizationParams={{
         audience: AUTH0_AUDIENCE,

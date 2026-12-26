@@ -43,7 +43,8 @@ Everything is in `terraform/`, on AWS in ap-southeast-1:
   It copies that day's puzzle from the queue bucket into the site,
   refreshes `latest.json` and posts to Telegram.
 - **Auth0** handles login; its application settings are in
-  `terraform/auth0.tf`.
+  `terraform/auth0.tf`. Players log in at login.jeremyy.dev, a custom domain.
+  The settings made by hand are in [docs/login.md](docs/login.md).
 
 DNS for xword.jeremyy.dev is in Cloudflare, managed from the
 jeremyyap.github.io repo.
