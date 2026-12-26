@@ -21,8 +21,8 @@ are poor. Any list in that format works.
 ## 2. Build a grid
 
 ```sh
-git clone https://github.com/jeremyyap/xword.sg.git
-cd xword.sg
+git clone https://github.com/jeremyyap/xword-sg.git
+cd xword-sg
 export XWORDSG_WORDS=public/wordlists/spreadthewordlist.dict
 
 node scripts/grid.ts check "#..../...../LAKSA/...../....#"
