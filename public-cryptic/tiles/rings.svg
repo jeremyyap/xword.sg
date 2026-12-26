@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<path fill="#fbfaf6" d="M0 0h64v64H0z"/>
+<circle cx="0" cy="0" r="28" fill="#f6c90e"/>
+<circle cx="0" cy="0" r="20" fill="#fbfaf6"/>
+<circle cx="0" cy="0" r="10" fill="#1f4e9c"/>
+<circle cx="64" cy="0" r="28" fill="#f6c90e"/>
+<circle cx="64" cy="0" r="20" fill="#fbfaf6"/>
+<circle cx="64" cy="0" r="10" fill="#1f4e9c"/>
+<circle cx="0" cy="64" r="28" fill="#f6c90e"/>
+<circle cx="0" cy="64" r="20" fill="#fbfaf6"/>
+<circle cx="0" cy="64" r="10" fill="#1f4e9c"/>
+<circle cx="64" cy="64" r="28" fill="#f6c90e"/>
+<circle cx="64" cy="64" r="20" fill="#fbfaf6"/>
+<circle cx="64" cy="64" r="10" fill="#1f4e9c"/>
+<path fill="#d7261e" d="M32 10Q35 29 54 32Q35 35 32 54Q29 35 10 32Q29 29 32 10Z"/>
+<circle cx="32" cy="32" r="4" fill="#fbfaf6"/>
+<path fill="none" stroke="#d9d3c6" stroke-width="2" d="M0 0h64v64H0z"/>
+</svg>
