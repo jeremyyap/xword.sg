@@ -17,11 +17,38 @@ resource "auth0_client" "xword_sg" {
   # Only needed for embedded login (a password form on our own page).
   # The app uses Universal Login via loginWithRedirect, so keep it off.
   cross_origin_auth = false
-  # Cryptic SG (jeremyyap/cryptic-sg) still logs in through this application.
+  # The cryptic.jeremyy.dev and localhost:5174 addresses can go once Cryptic SG
+  # logs in through its own application, below.
   callbacks           = ["http://localhost:5173", local.site_url, "http://localhost:5173/builder/", "${local.site_url}/builder/", "http://localhost:5174/editor/", "https://cryptic.jeremyy.dev/editor/"]
   allowed_origins     = ["http://localhost:5173", local.site_url, "http://localhost:5174", "https://cryptic.jeremyy.dev"]
   allowed_logout_urls = ["http://localhost:5173", local.site_url, "http://localhost:5173/builder/", "${local.site_url}/builder/", "http://localhost:5174/editor/", "https://cryptic.jeremyy.dev/editor/"]
   web_origins         = ["http://localhost:5173", local.site_url, "http://localhost:5174", "https://cryptic.jeremyy.dev"]
+}
+
+# Cryptic SG's application (jeremyyap/cryptic-sg), so that its login page shows
+# its own name. It's here because this repo has the Auth0 credentials. Google is
+# switched on for it by hand (docs/login.md).
+resource "auth0_client" "cryptic_sg" {
+  name                = "Cryptic SG"
+  app_type            = "spa"
+  oidc_conformant     = true
+  cross_origin_auth   = false
+  grant_types         = ["authorization_code", "refresh_token"]
+  callbacks           = ["https://cryptic.jeremyy.dev/editor/", "http://localhost:5174/editor/"]
+  allowed_origins     = ["https://cryptic.jeremyy.dev", "http://localhost:5174"]
+  allowed_logout_urls = ["https://cryptic.jeremyy.dev/editor/", "http://localhost:5174/editor/"]
+  web_origins         = ["https://cryptic.jeremyy.dev", "http://localhost:5174"]
+
+  # The login library only accepts RS256, and Auth0's default is HS256.
+  jwt_configuration {
+    alg = "RS256"
+  }
+}
+
+# Not a secret. It goes in cryptic-sg's src/config.ts.
+output "cryptic_client_id" {
+  description = "Client ID of Cryptic SG's Auth0 application"
+  value       = auth0_client.cryptic_sg.client_id
 }
 
 resource "auth0_resource_server" "api_xword_sg" {
