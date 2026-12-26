@@ -15,6 +15,8 @@
   --on-red: #ffffff;
   --on-blue: #ffffff;
   --on-yellow: #111111;
+  /* Dims the page behind dialogs and the menu. */
+  --backdrop: rgb(0 0 0 / 0.25);
   /* The menu's black blocks, which are white in the dark. */
   --black: var(--ink);
   --on-black: #ffffff;
@@ -597,7 +599,7 @@ a:focus-visible {
   }
 
   &::backdrop {
-    background: rgb(0 0 0 / 0.25);
+    background: var(--backdrop);
   }
 
   p {
@@ -641,6 +643,22 @@ a:focus-visible {
   flex: none;
   background-color: currentColor;
   mask: var(--icon) center / contain no-repeat;
+}
+
+/* Dims the page behind the menu, as dialogs do. */
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  background: var(--backdrop);
+  opacity: 0;
+  pointer-events: none;
+  transition: 0.3s ease-in-out opacity;
+
+  &.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* The menu: rows with coloured icon blocks, above an empty composition. */

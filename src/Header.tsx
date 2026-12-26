@@ -4,6 +4,7 @@ import {
   IconMenu2,
   IconPencil,
 } from "@tabler/icons-react";
+import classnames from "classnames";
 import { useState } from "react";
 import CheckMenu, { type CheckScope, type RevealScope } from "./CheckMenu";
 import Sidebar from "./Sidebar";
@@ -93,6 +94,15 @@ export default function Header({
           <IconInfoSquare size={28} />
         </button>
       </div>
+      {/* Dims the page. Keyboards have the menu's close button instead. */}
+      <div
+        className={classnames({
+          "sidebar-backdrop": true,
+          open: isSidebarOpen,
+        })}
+        aria-hidden="true"
+        onClick={() => setIsSidebarOpen(false)}
+      />
       <Sidebar
         isSidebarOpen={isSidebarOpen}
         handleClose={toggleIsSidebarOpen}
